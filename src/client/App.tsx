@@ -1080,8 +1080,7 @@ export default function App() {
         {guideLesson && <TutorialCoach target={guideBounds} frame={guideStage === 'frame'} second={guideStage === 'second'}
           step={Math.min(moves.length + 1, guideLesson.moves.length)} total={guideLesson.moves.length}
           lesson={guideLesson.name} instruction={guideInstruction} detail={guideDetail} checking={guideProbe !== null || guideLesson.moves.length === 0}
-          pointing={!busy && !roadReady && dialog === null && boardReady}
-          onSkip={() => finishWalkthrough(true)}/>}
+          pointing={!busy && !roadReady && dialog === null && boardReady}/>}
         <div className="play-toolbar" id="game-controls" tabIndex={-1}>
           <div className="visual-frames" role="group" aria-label="Frame orientation" aria-describedby={run.kind === 'guide' ? 'lesson-instruction' : undefined}>
             <span className="frame-label">Frame</span>
@@ -1142,8 +1141,9 @@ export default function App() {
             onClick={() => setResultDismissed(false)}><Icon name="trophy" size={16}/>Results</button>}
         </div>
         {!won && first && !busy && !travelerMoving && <button type="button" className="cancel-pick-button" data-testid="cancel-selection"
-          onClick={() => { setFirst(null); setHover(null); setSelectionFeedback(null); }} aria-label="Cancel chosen patch">
-          <Icon name="close" size={14}/><span>Cancel</span>
+          onClick={() => { setFirst(null); setHover(null); setSelectionFeedback(null); }}
+          title="Tap patch 1 again or press Esc to uncheck" aria-label="Cancel chosen patch">
+          <Icon name="close" size={15}/><span>Cancel</span>
         </button>}
         <div className="view-selector" role="group" aria-label="Map view">
           <button className={`view-option ${!preferences.flat ? 'selected' : ''}`} aria-label="3D map" aria-pressed={!preferences.flat} disabled={busy}

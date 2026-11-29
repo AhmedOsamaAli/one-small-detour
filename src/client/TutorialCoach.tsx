@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { GuideCourier, Icon } from './components.tsx';
+import { GuideCourier } from './components.tsx';
 import { placeCoach } from './coachLayout.ts';
 import type { GuideBounds, GuideTarget } from '../shared/types.ts';
 import { viewportSize } from './viewport.ts';
@@ -15,7 +15,6 @@ interface CoachProps {
   detail: string;
   checking: boolean;
   pointing: boolean;
-  onSkip: () => void;
 }
 
 interface Geometry {
@@ -31,7 +30,7 @@ interface Geometry {
 const canFloatCoach = (viewport: { width: number; height: number }): boolean =>
   viewport.width >= 700 && viewport.height >= 500;
 
-export function TutorialCoach({ target, frame, second, step, total, instruction, lesson, detail, checking, pointing, onSkip }: CoachProps) {
+export function TutorialCoach({ target, frame, second, step, total, instruction, lesson, detail, checking, pointing }: CoachProps) {
   const strip = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const fallbackKey = useRef<string | null>(null);
@@ -139,18 +138,19 @@ export function TutorialCoach({ target, frame, second, step, total, instruction,
       <div className="courier-words"><span>{checking ? 'TRY IT' : `${step} / ${total}`} &middot; {lesson}</span><strong id="lesson-instruction">{instruction}</strong>
         <small className="coach-rule-detail">{detail}</small>
       </div>
-      <button className="text-button" onClick={onSkip} aria-label="Leave demo and return home">Home <Icon name="arrow" size={14}/></button>
     </div>
     {geometry.tap && <svg className="guide-pointer" width={geometry.width} height={geometry.height}
       viewBox={`0 0 ${geometry.width} ${geometry.height}`} aria-hidden="true"
       style={{ color: frame ? 'var(--green)' : second ? 'var(--selection-two)' : 'var(--selection-one)' }}>
       <g className="coach-tap-beacon">
-        <circle className="coach-tap-pulse" cx={geometry.tap.x} cy={geometry.tap.y} r={geometry.tap.radius + 5}
-          fill="none" stroke="currentColor" strokeWidth="2.5"/>
-        <circle cx={geometry.tap.x} cy={geometry.tap.y} r={geometry.tap.radius} fill="none" stroke="var(--paper)" strokeWidth="6"/>
-        <circle data-testid="tutorial-tap-target" cx={geometry.tap.x} cy={geometry.tap.y} r={geometry.tap.radius}
-          fill="none" stroke="currentColor" strokeWidth="2.8"/>
-        <circle cx={geometry.tap.x} cy={geometry.tap.y} r={3} fill="currentColor"/>
+        <circle className="coach-tap-pulse" cx={geometry.tap.x} cy={geometry.tap.y} r={geometry.tap.radius + 7}
+          fill="none" stroke="currentColor" strokeWidth="3.5"/>
+        <circle className="coach-tap-pulse coach-tap-pulse-delay" cx={geometry.tap.x} cy={geometry.tap.y} r={geometry.tap.radius + 7}
+          fill="none" stroke="var(--paper)" strokeWidth="2.5"/>
+        <circle cx={geometry.tap.x} cy={geometry.tap.y} r={geometry.tap.radius} fill="none" stroke="var(--paper)" strokeWidth="7"/>
+        <circle data-testid="tutorial-tap-target" className="coach-tap-ring" cx={geometry.tap.x} cy={geometry.tap.y} r={geometry.tap.radius}
+          fill="none" stroke="currentColor" strokeWidth="3.6"/>
+        <circle className="coach-tap-dot" cx={geometry.tap.x} cy={geometry.tap.y} r={4} fill="currentColor" stroke="var(--paper)" strokeWidth="1.5"/>
       </g>
     </svg>}
   </div>;
