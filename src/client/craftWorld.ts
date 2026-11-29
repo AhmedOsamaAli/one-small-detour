@@ -45,7 +45,7 @@ let pending: Promise<CraftWorld> | null = null;
 export function loadCraftWorld(): Promise<CraftWorld> {
   if (pending) return pending;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
+  const timeout = setTimeout(() => controller.abort(), 15_000);
   pending = fetch(WORLD, { signal: controller.signal }).then(async (response) => {
     if (!response.ok) throw new Error('The miniature world could not load. Reload to try again.');
     return decodeCraftWorld(await response.arrayBuffer());

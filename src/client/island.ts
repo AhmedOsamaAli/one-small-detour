@@ -371,7 +371,11 @@ export class LivingIsland {
         this.scene.add(crowd);
       }
     }
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    try {
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -1992,6 +1996,7 @@ export class LivingIsland {
 
   private pick(event: { clientX: number; clientY: number }): Cell | null {
     const bounds = this.canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return null;
     this.pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
     this.pickCandidates.length = 0;
@@ -2014,7 +2019,7 @@ export class LivingIsland {
   }
 
   private pointerMove = (event: PointerEvent): void => {
-    if (this.movement || this.paused) return;
+    if (event.pointerType === 'touch' || this.movement || this.paused) return;
     this.pendingPointer = { clientX: event.clientX, clientY: event.clientY };
     if (this.pickFrame) return;
     this.pickFrame = requestAnimationFrame(() => {
@@ -2234,6 +2239,7 @@ export class LivingIsland {
     this.textures.forEach((texture) => texture.dispose());
     this.garden?.dispose();
     this.renderer.dispose();
+    try { this.renderer.forceContextLoss(); } catch { /* ignore on synthetic contexts */ }
     this.canvas.remove();
   }
 }

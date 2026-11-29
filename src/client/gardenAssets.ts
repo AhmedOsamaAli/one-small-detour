@@ -20,7 +20,13 @@ export const GARDEN_TREE_CELL: Readonly<Record<Theme, number>> = {
 };
 
 const pending = new Map<boolean, Promise<GardenImages>>();
+const loaded = new Set<boolean>();
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
+
+export function areGardenImagesLoaded(crafted = false): boolean {
+  return loaded.has(crafted);
+}
+
 export function loadArtworkImage(url: string, label: string): Promise<HTMLImageElement> {
   const existing = imageCache.get(url);
   if (existing) return existing;
@@ -52,6 +58,7 @@ export function loadGardenImages(crafted = false): Promise<GardenImages> {
   const request = Promise.all((Object.keys(GARDEN_ASSETS) as GardenAsset[]).map(load)).then((entries) => {
     const result = Object.fromEntries(entries);
     for (const name of Object.keys(GARDEN_ASSETS) as GardenAsset[]) if (!result[name]) throw new Error(`Missing detailed artwork: ${name}`);
+    loaded.add(crafted);
     return result as Record<GardenAsset, HTMLImageElement>;
   }).catch((error: unknown) => { pending.delete(crafted);throw error; });
   pending.set(crafted, request);

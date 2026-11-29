@@ -109,7 +109,7 @@
   line-height: 1.25;
 }
 .craft-preview .view-selector { border-radius: 14px; }
-.craft-preview .view-option { border-radius: 11px; }
+.craft-preview .view-option { border-radius: 11px; min-width: 50px; padding: 3px 8px; }
 .craft-preview .run-metrics {
   border-left: 1px solid var(--line);
   padding-left: 14px;

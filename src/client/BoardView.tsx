@@ -14,7 +14,7 @@ import type { FlatExchangeAnimation } from './flatAnimation.ts';
 import { viewportSize } from './viewport.ts';
 import { communityCrowd, postcardGardens } from './postcard.ts';
 import { GardenCottage, GardenPlant, useGardenArt } from './GardenArt.tsx';
-import { loadGardenImages } from './gardenAssets.ts';
+import { areGardenImagesLoaded, loadGardenImages } from './gardenAssets.ts';
 import { useCraftArt } from './CraftArt.tsx';
 import { CraftGroundDetail, CraftPaving, CraftRock } from './CraftTerrainArt.tsx';
 import { groundDetail } from './craftSurface.ts';
@@ -133,7 +133,7 @@ export function BoardView(props: BoardProps) {
   const keyboardCell = useRef<Cell>({ row: 0, col: 0 });
   const [flatExtent, setFlatExtent] = useState(300);
   const [worldReady, setWorldReady] = useState(false);
-  const [artReady, setArtReady] = useState(!garden);
+  const [artReady, setArtReady] = useState(!garden || areGardenImagesLoaded(crafted));
   const [startMarkers, setStartMarkers] = useState<StartMarker[]>([]);
   const [blockedLink, setBlockedLink] = useState<BlockedLink | null>(null);
   const size = props.board.length;
@@ -170,7 +170,7 @@ export function BoardView(props: BoardProps) {
     observer.observe(element);
     measure();
     return () => observer.disconnect();
-  }, []);
+  }, [props.flat]);
   useLayoutEffect(() => {
     flatMotion.current?.finish();
     flatTravelerMetrics.current = measureFlatTraveler(flatMap.current, flatTraveler.current);
@@ -495,8 +495,8 @@ export function BoardView(props: BoardProps) {
           aria-label={`Row ${cell.row + 1}, column ${cell.col + 1}: ${name}${first.has(key) ? ', part of selected patch 1' : second.has(key) ? ', part of selected patch 2' : ''}`}
           aria-disabled={props.busy}
           onClick={() => { if (!props.busy) props.onCell(cell); }}
-          onFocus={() => { if (!props.busy) props.onHover(cell); }}
-          onPointerEnter={() => { if (!props.busy) props.onHover(cell); }}>
+          onFocus={(event) => { if (!props.busy && event.currentTarget.matches(':focus-visible')) props.onHover(cell); }}
+          onPointerEnter={(event) => { if (event.pointerType !== 'touch' && !props.busy) props.onHover(cell); }}>
           {crafted && banks && ([['north', banks.north], ['south', banks.south], ['east', banks.east], ['west', banks.west]] as const)
             .filter(([, visible]) => visible).map(([edge]) => <i key={edge} className={`craft-shore shore-${edge}`} aria-hidden="true"/>)}
           {walkable(tile) && <>

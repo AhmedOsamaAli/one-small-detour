@@ -131,8 +131,9 @@ export class IslandAudio {
   }
 
   private create(): AudioContext {
-    if (!window.AudioContext) throw new Error('This browser does not support the island soundscape.');
-    const context = new AudioContext();
+    const AudioCtor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) throw new Error('This browser does not support the island soundscape.');
+    const context = new AudioCtor();
     this.context = context;
     context.addEventListener('statechange', this.stateChanged);
     const master = context.createGain();
@@ -237,7 +238,10 @@ export class IslandAudio {
       this.stopMusic();
       void this.context.suspend().catch((error: unknown) => this.fail(error));
     } else if (this.requested) {
-      void this.context.resume().then(() => this.startMusic()).catch((error: unknown) => this.fail(error));
+      void this.context.resume().then(() => {
+        if (this.context?.state === 'running') this.startMusic();
+        else this.onPlaying(false);
+      }).catch((error: unknown) => this.fail(error));
     }
   };
 
@@ -249,7 +253,7 @@ export class IslandAudio {
   };
 
   private fail(error: unknown): void {
-    if (error instanceof DOMException && error.name === 'NotAllowedError') {
+    if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'InvalidStateError')) {
       this.onPlaying(false);
       return;
     }
