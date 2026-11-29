@@ -1,8 +1,8 @@
 .app-shell .dialog.rule-flash-dialog {
   --dialog-pad: 16px;
   display: flex; flex-direction: column; width: min(620px, calc(100vw - 24px));
-  height: min(680px, calc(100dvh - 24px), calc(var(--visual-height, 100dvh) - 24px));
-  max-height: min(calc(100dvh - 24px), calc(var(--visual-height, 100dvh) - 24px));
+  height: min(680px, calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 20px));
+  max-height: calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 20px);
   overflow: hidden;
 }
 .rule-flash-dialog .dialog-heading { position: static; flex-shrink: 0; margin-bottom: 0; padding-block: 12px; }

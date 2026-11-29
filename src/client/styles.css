@@ -31,7 +31,7 @@ button svg { flex-shrink: 0; }
 button { touch-action: manipulation; }
 button { transition: background .18s, border-color .18s, color .18s, transform .18s, box-shadow .18s; }
 .app-shell {
-  min-height: 100dvh;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   background-image: radial-gradient(#8b98730a .65px, transparent .65px);
@@ -220,7 +220,7 @@ button { transition: background .18s, border-color .18s, color .18s, transform .
 .loading-island { display: block; animation: island-breathe 2.4s ease-in-out infinite; margin-bottom: 14px; }
 .loading-island svg { width: 55px; height: 55px; }
 
-.dialog { --dialog-pad: 26px; --dialog-accent: #4a7156; --dialog-tint: #e8eedb; width: min(580px, calc(100vw - 32px)); max-width: calc(100% - 24px); max-height: min(91dvh, 960px); padding: var(--dialog-pad); border: 1px solid #c9d4bb; border-radius: 22px; color: var(--ink); background: #fbfaf1; box-shadow: inset 0 0 0 4px #ffffff77, 0 30px 120px #1c3e2d33; overflow: auto; scrollbar-color: #b7c5a5 #f4f3e7; scrollbar-width: thin; }
+.dialog { --dialog-pad: 26px; --dialog-accent: #4a7156; --dialog-tint: #e8eedb; width: min(580px, calc(100vw - 32px)); max-width: calc(100% - 24px); max-height: min(calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 16px), 960px); padding: var(--dialog-pad); border: 1px solid #c9d4bb; border-radius: 22px; color: var(--ink); background: #fbfaf1; box-shadow: inset 0 0 0 4px #ffffff77, 0 30px 120px #1c3e2d33; overflow: auto; scrollbar-color: #b7c5a5 #f4f3e7; scrollbar-width: thin; }
 .dialog-map { --dialog-accent: #8a692c; --dialog-tint: #f1e7c4; }
 .dialog-erase { --dialog-accent: #98543d; --dialog-tint: #f4e3d5; border-color: #d9b8a5; }
 .dialog::backdrop { background: #243f3355; backdrop-filter: blur(7px); }
@@ -669,7 +669,7 @@ button { transition: background .18s, border-color .18s, color .18s, transform .
 }
 
 html, body, #root { height: 100%; min-height: 0; overflow: hidden; overscroll-behavior: none; }
-.viewport-fit.app-shell { height: var(--app-height); min-height: 0; display: grid; grid-template-rows: 52px minmax(0, 1fr); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+.viewport-fit.app-shell { height: 100%; max-height: var(--app-height); min-height: 0; display: grid; grid-template-rows: 52px minmax(0, 1fr); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .viewport-fit .site-header { height: auto; min-height: 0; padding: 0; margin: 0 18px; flex-wrap: nowrap; gap: 10px; }
 .viewport-fit .header-nav { width: auto; margin-left: auto; flex-shrink: 0; }
 .viewport-fit .header-nav > .icon-button { display: inline-flex; }
@@ -690,8 +690,8 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; overscroll-be
 .viewport-fit .island-panel { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 2px; min-height: 0; min-width: 0; height: 100%; padding: 0; }
 .viewport-fit .play-toolbar { grid-column: 1; grid-row: 1; margin: 0 auto; justify-self: center; align-self: start; width: min(640px, 100%); padding: 2px 4px; }
 .viewport-fit.direct-play .world-stage,
-.viewport-fit.direct-play .world-stage.large-world { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; height: auto; width: 100%; margin: 0; align-self: stretch; }
-.viewport-fit .world-canvas-wrap { height: 100%; min-height: 0; }
+.viewport-fit.direct-play .world-stage.large-world { grid-column: 1; grid-row: 2; position: relative; min-width: 0; min-height: 0; height: 100%; width: 100%; margin: 0; align-self: stretch; overflow: hidden; }
+.viewport-fit .world-canvas-wrap { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; }
 .viewport-fit .world-stage:not(.is-flat) { border-radius: 22px; background: radial-gradient(ellipse at 50% 58%, #dce8d965, #f5f2e900 72%); }
 .viewport-fit .world-stage.theme-coast:not(.is-flat) { background: radial-gradient(ellipse at 50% 58%, #d4e7e16b, #f5f2e900 72%); }
 .viewport-fit .world-stage.theme-orchard:not(.is-flat) { background: radial-gradient(ellipse at 50% 58%, #e5e8cf65, #f5f2e900 72%); }
@@ -810,7 +810,7 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; overscroll-be
   .viewport-fit .island-status > svg, .viewport-fit .island-status .status-step { display: none; }
 }
 
-.adventure-dialog[open] { --dialog-pad: 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); height: min(94dvh, 820px); max-height: 94dvh; overflow: hidden; }
+.adventure-dialog[open] { --dialog-pad: 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); height: min(calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 16px), 820px); max-height: calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 16px); overflow: hidden; }
 .adventure-dialog .dialog-heading { position: static; padding: 12px var(--dialog-pad); margin-bottom: 12px; gap: 12px; }
 .adventure-dialog .dialog-heading .eyebrow { display: block; }
 .adventure-dialog .dialog-heading h2 { font-size: clamp(22px, 3vw, 28px); margin: 0; line-height: 1.15; }
@@ -1078,16 +1078,16 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; overscroll-be
   .tour-feature h3 { font-size: 16px; margin-bottom: 4px; }
 }
 @media (max-height: 500px) and (min-width: 560px) {
-  .viewport-fit .game-layout:has(.lesson-coach) .place-heading { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .viewport-fit .game-layout:has(.lesson-coach) .mission { margin-top: 0; padding: 0; border: 0; }
-  .viewport-fit .game-layout:has(.lesson-coach) .run-metrics .compact-moves { flex-direction: column; gap: 0; }
+  .viewport-fit .game-layout:has(.lesson-coach:not(.floating)) .place-heading { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .viewport-fit .game-layout:has(.lesson-coach:not(.floating)) .mission { margin-top: 0; padding: 0; border: 0; }
+  .viewport-fit .game-layout:has(.lesson-coach:not(.floating)) .run-metrics .compact-moves { flex-direction: column; gap: 0; }
   .lesson-coach { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px 6px; margin-top: 8px; padding: 4px 8px; }
   .lesson-coach > .guide-courier { grid-column: 1; grid-row: 1 / 3; width: 32px; height: 48px; }
   .lesson-step { grid-column: 2; grid-row: 1; font-size: 12px; letter-spacing: 0; }
   .lesson-coach > span:not(.lesson-step) { display: none; }
   .lesson-coach > strong { font-size: 14px; line-height: 1.35; }
   .lesson-coach .text-button { grid-column: 3; grid-row: 1 / 3; min-width: 44px; }
-  .walkthrough-dialog { --dialog-pad: 12px; max-height: 95dvh; }
+  .walkthrough-dialog { --dialog-pad: 12px; max-height: calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 12px); }
   .walkthrough-dialog .dialog-heading { padding-block: 8px; margin-bottom: 8px; }
   .walkthrough-dialog .dialog-heading .eyebrow { display: none; }
   .walkthrough-dialog .dialog-heading h2 { font-size: 23px; }
@@ -1228,7 +1228,7 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; overscroll-be
   .courier-words > strong { font-size: 14px; }
 }
 @media (max-height: 500px) {
-  .completion-dialog { --dialog-pad: 14px; max-height: 95dvh; }
+  .completion-dialog { --dialog-pad: 14px; max-height: calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 12px); }
   .completion-dialog .dialog-heading { padding-top: 8px; padding-bottom: 8px; margin-bottom: 8px; }
   .completion-dialog .rank-reveal > strong { font-size: 48px; margin-block: 2px; }
   .completion-dialog .rank-reveal > p { font-size: 16px; }

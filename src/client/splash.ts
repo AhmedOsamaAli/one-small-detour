@@ -5,6 +5,9 @@ import { loadPreferences, PREF_KEY, resolveAppearance } from './preferences.ts';
 import { worldCssVariables } from './worldTheme.ts';
 import { HOME_GLYPHS, HOME_PLAQUE_PATH, HOME_SPROUT_PATH } from './homeLetter.ts';
 import { isAnchor } from '../shared/rules.ts';
+import { trackViewport } from './viewport.ts';
+
+trackViewport();
 
 const button = document.getElementById('open-game');
 const errorText = document.getElementById('preview-error');

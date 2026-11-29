@@ -303,7 +303,7 @@
 .community-count strong { display: block; font-size: 15px; }
 .community-count small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
 .standings-toggle { min-height: 44px; }
-.completion-dialog:has(.standings-view) { --dialog-pad: 12px; width: min(640px, calc(100vw - 12px)); max-height: min(96dvh, 880px); }
+.completion-dialog:has(.standings-view) { --dialog-pad: 12px; width: min(640px, calc(100vw - 12px)); max-height: min(calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 12px), 880px); }
 .completion-dialog:has(.standings-view) .dialog-heading { padding-block: 8px; margin-bottom: 6px; }
 .completion-dialog:has(.standings-view) .dialog-heading h2 { font-size: 21px; }
 .completion-dialog:has(.standings-view) .result-actions { margin-top: 6px; padding-top: 8px; }
@@ -755,7 +755,7 @@
   .standings-view .daily-standings p { margin-block: 3px 6px; }
 }
 @media (min-width: 560px) and (max-height: 500px) {
-  .completion-dialog:has(.standings-view) { --dialog-pad: 6px; width: min(760px, calc(100vw - 16px)); max-height: 98dvh; }
+  .completion-dialog:has(.standings-view) { --dialog-pad: 6px; width: min(760px, calc(100vw - 16px)); max-height: calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 8px); }
   .completion-dialog:has(.standings-view) .dialog-heading { padding-block: 3px; margin-bottom: 3px; }
   .completion-dialog:has(.standings-view) .dialog-heading h2 { font-size: 16px; }
   .completion-dialog:has(.standings-view) .result-card.standings-view { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 6px; padding: 4px 6px; align-items: start; }
@@ -1084,6 +1084,14 @@
 }
 .viewport-fit .lesson-coach.floating .guide-pointer { z-index: 81; }
 .frame-option.tutorial-target { animation: none; box-shadow: 0 0 0 2px var(--green); }
+@media (min-width: 341px) and (max-width: 680px) and (min-height: 501px) and (max-height: 660px) {
+  .viewport-fit.direct-play .game-layout:has(.lesson-coach:not(.floating)) { gap: 2px; padding-block: 2px; }
+  .viewport-fit .lesson-coach:not(.floating) .courier-speech { grid-template-columns: 32px minmax(0, 1fr) max-content; min-height: 60px; padding: 5px 7px; gap: 6px; }
+  .viewport-fit .lesson-coach:not(.floating) .guide-courier { width: 32px; height: 46px; }
+  .viewport-fit .lesson-coach:not(.floating) .courier-words { gap: 2px; }
+  .viewport-fit .lesson-coach:not(.floating) .courier-words > strong { font-size: 17px; line-height: 1.15; }
+  .viewport-fit .lesson-coach:not(.floating) .coach-rule-detail { font-size: 12px; line-height: 1.25; }
+}
 @media (max-height: 500px) {
   .viewport-fit .lesson-coach .courier-speech { width: 100%; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'words'; min-height: 62px; padding: 6px; gap: 4px; }
   .viewport-fit .lesson-coach .courier-speech > .guide-courier { display: none; }
@@ -1093,6 +1101,16 @@
   .viewport-fit .lesson-coach .guide-courier { width: 32px; height: 48px; }
   .viewport-fit .lesson-coach .courier-words > strong { font-size: 16px; }
   .walkthrough-dialog .tour-feature h3 { font-size: 17px; }
+}
+@media (max-height: 400px) {
+  .walkthrough-dialog { --dialog-pad: 10px; }
+  .walkthrough-dialog .dialog-heading { padding-block: 5px; margin-bottom: 6px; }
+  .walkthrough-dialog .dialog-heading h2 { font-size: 20px; }
+  .walkthrough-dialog .tour-reassurance { margin-block: 4px; padding: 2px 0; }
+  .walkthrough-dialog .dialog-actions { padding-top: 6px; }
+  .terrain-intro .dialog-intro { margin-bottom: 6px; font-size: 14px; line-height: 1.4; }
+  .terrain-intro .tile-guide { margin: 6px 0; padding: 8px 12px; }
+  .terrain-intro .tile-guide-grid { gap: 8px; }
 }
 @media (max-width: 340px) {
   .viewport-fit .lesson-coach .courier-speech { grid-template-columns: 28px minmax(0, 1fr) max-content; padding: 6px; gap: 4px; }
@@ -1115,7 +1133,7 @@
   .viewport-fit .lesson-coach .courier-words > span { font-size: 12px; padding-left: 0; }
 }
 @media (max-height: 360px) and (min-width: 560px) {
-  .viewport-fit .game-layout:has(.lesson-coach) .story-panel { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .viewport-fit .game-layout:has(.lesson-coach:not(.floating)) .story-panel { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .completion-dialog .result-card,
 .completion-dialog .result-card.perfect-result {
