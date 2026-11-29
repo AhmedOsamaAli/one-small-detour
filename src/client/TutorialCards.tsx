@@ -71,8 +71,8 @@ function RouteCards({ rule }: { rule: 'order' | 'once' }) {
     <div className="rule-route-comparison">
       {TUTORIAL_ROUTE_EXAMPLES[rule].map(example => <RouteExample key={example.id} example={example}/>)}
     </div>
-    <p className="rule-card-note">{rule === 'order' ? 'You can enter or leave any home in any direction (up, down, left, right) — no diagonals.' :
-      'Back over that square means two visits.'}</p>
+    <p className="rule-card-note">{rule === 'order' ? 'Leave a home in any direction (up, down, left, right) — except back the side you entered, or you would cross the same tile twice.' :
+      'Going back the way you entered crosses that tile twice.'}</p>
   </div>;
 }
 
@@ -112,7 +112,7 @@ function HomeConnections() {
           strokeLinecap="round" strokeLinejoin="round"/>;
       })}
     </svg>
-    <div><strong>Home: any direction.</strong><span>Up, down, left, or right — roads or bridge ends.</span></div>
+    <div><strong>Home: any direction.</strong><span>Leave up, down, left, or right — just not back the way you entered.</span></div>
   </div>;
 }
 
@@ -186,7 +186,7 @@ function StartCards() {
       </figure>
     </div>
     <p className="rule-clear-choice"><Icon name="undo" size={23}/>
-      <strong>Changed your mind? Tap × on patch 1, tap it again, or tap Cancel.</strong></p>
+      <strong>Changed your mind? Click or tap patch 1 again (or × / Cancel) to uncheck it.</strong></p>
     <p className="rule-card-note"><strong>Whole patch outlined.</strong><br/>Arrows select, not steer.</p>
   </div>;
 }

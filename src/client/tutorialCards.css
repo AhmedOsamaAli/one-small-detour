@@ -111,8 +111,9 @@
   .rule-start-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); gap: 6px; }
   .rule-corner-start { grid-column: auto; }
   .rule-start-example { padding: 4px; }
-  .rule-start-picture { height: 80px; }
-  .rule-card-note, .rule-clear-choice { font-size: 14px; }
+  .rule-start-picture { height: 68px; }
+  .rule-card-note, .rule-clear-choice { font-size: 13.5px; }
+  .rule-clear-choice { margin-top: 6px; padding: 5px 7px; }
 }
 @media (max-width: 280px) {
   .rule-start-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

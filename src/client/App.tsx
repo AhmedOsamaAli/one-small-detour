@@ -502,6 +502,7 @@ export default function App() {
   const guideStage = guideLesson ? guideProbe || guideLesson.moves.length === 0 ? 'check' : tutorialStage(shape, first, roadReady, guideMove) : null;
   const hoverIssue = useMemo(() => {
     if (!hover || !run || run.kind === 'guide' || roadReady || busy || !timer.canPlay) return null;
+    if (first && patchCells(first, shape).some((part) => part.row === hover.row && part.col === hover.col)) return null;
     return selectionIssue(board, hover, shape, first);
   }, [hover, first, shape, board, run, roadReady, busy, timer.canPlay]);
   const feedback = selectionFeedback ?? hoverIssue;
@@ -668,6 +669,9 @@ export default function App() {
     if (run.kind === 'guide' && guideStage === 'frame') { notify('First choose the glowing frame beside the board.'); return; }
     if (moves.length >= rules.budget) { notify('This attempt has reached its exchange limit. Choose the island again to start fresh.'); return; }
     const cell = run.kind === 'guide' && guideMove ? guidePatchStart(picked, guideMove, first) : picked;
+    if (first && patchCells(first, shape).some((part) => part.row === picked.row && part.col === picked.col)) {
+      setFirst(null); setHover(null); setSelectionFeedback(null); return;
+    }
     const issue = selectionIssue(board, cell, shape, first);
     if (issue) {
       setHover(cell);
@@ -677,9 +681,6 @@ export default function App() {
       return;
     }
     setSelectionFeedback(null);
-    if (first?.row === cell.row && first.col === cell.col) {
-      setFirst(null); setHover(null); return;
-    }
     if (!first) {
       if (run.kind === 'guide' && (cell.row !== guideMove?.a.row || cell.col !== guideMove?.a.col)) {
         notify('Tap inside the outlined orange patch. The arrow marks its start.');
@@ -1338,11 +1339,11 @@ export default function App() {
       <div className="dialog-welcome">
         <LandscapeIllustration theme={run?.puzzle.theme ?? 'meadow'}/>
         <p className="dialog-intro"><strong>The whole road comes first.</strong> Connect A, then B, then C, in the shown order.
-          Homes connect in any direction (up, down, left, right) — you can enter and leave from any side. The traveler waits at A until the complete trail is ready.</p>
+          From a home, you can move in any direction (up, down, left, right) except back the side you entered from — going back would cross the same tile twice. The traveler waits at A until the complete trail is ready.</p>
       </div>
       <div className="guide-steps">
         {[['Choose a frame', 'Each island uses one frame family. Later Practice teaches three-square strips, four-square gardens and L patches. Choose its pictured orientation; terrain never rotates.'],
-          ['Tap two places', 'Wide patches start at the left tile; tall patches at the top tile. Square and L patches start at the top-left. Tap the same start again to deselect. A valid second patch swaps immediately. In the guide, either square inside a marked patch works.'],
+          ['Tap two places', 'Wide patches start at the left tile; tall patches at the top tile. Square and L patches start at the top-left. Changed your mind? Click or tap anywhere on patch 1 again (or × / Cancel) to uncheck it. A valid second patch swaps immediately.'],
           ['Finish the road', 'Keep one continuous trail through every home, in order. No diagonals, skipped homes or revisiting a square. Then the traveler walks and celebrates.']].map(([title, text], index) =>
           <div className="guide-step" key={title}><GuideIllustration step={index + 1}/><span className="guide-step-number">0{index + 1}</span><h3>{title}</h3><p>{text}</p></div>)}
       </div>
