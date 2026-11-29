@@ -97,7 +97,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLesson[] = [
     moves: TUTORIAL_MOVES,
     startShape: TUTORIAL_START_SHAPE,
     repairs: [
-      { first: 'Tap the orange patch.', second: 'Tap the blue patch.', detail: 'Tap either outlined square. Tap its start again to clear.' },
+      { first: 'Tap the orange patch.', second: 'Tap the blue patch.', detail: 'Changed your mind? Tap patch 1 again to uncheck it.' },
       { first: 'Pick the next road patch.', second: 'Swap road and water.', detail: 'Water moves to the other patch. Grass and water are not walkable.' },
       { first: 'Find the last little road.', second: 'Connect every home.', detail: 'A, then B, then C. No diagonals or visiting a square twice.' },
     ],
@@ -146,6 +146,26 @@ export const TUTORIAL_LESSONS: readonly TutorialLesson[] = [
         response: 'Road incomplete: only bridge ends connect to homes.', blockedToward: { row: 1, col: 5 } },
     ],
     takeaway: 'Both bridge ends connect; the sides do not. Homes allow a turn, bridges do not.',
+  },
+  {
+    name: 'Bigger strips',
+    puzzle: {
+      id: 'a-little-strip-lesson', title: 'Three-tile strips', chapter: 0, theme: 'orchard',
+      note: 'Bigger frames move three squares at once. Switch wide and tall to fit.',
+      board: ['......', 'A~~~B.', 'o.....', 'o.x...', 'o.....', 'ooo.C.'],
+      area: 3, budget: 2, goals: [{ from: 'A', to: 'B' }, { from: 'B', to: 'C' }], journey: ['A', 'B', 'C'],
+    },
+    moves: [
+      { rows: 1, cols: 3, a: { row: 5, col: 0 }, b: { row: 1, col: 1 } },
+      { rows: 3, cols: 1, a: { row: 2, col: 0 }, b: { row: 2, col: 4 } },
+    ],
+    startShape: { rows: 1, cols: 3 },
+    repairs: [
+      { first: 'Pick the 3-tile road strip.', second: 'Swap it across the water.', detail: 'Wide strips start on the left tile. Tap patch 1 again anytime to uncheck.' },
+      { first: 'Pick the tall road strip.', second: 'Connect B down to C.', detail: 'Tall strips start on the top tile. Switch frames whenever you need.' },
+    ],
+    probes: [],
+    takeaway: 'Larger islands use 3-tile strips, 2×2 squares, or L shapes — same swap rules.',
   },
 ];
 

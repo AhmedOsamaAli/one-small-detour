@@ -186,13 +186,13 @@ function StartCards() {
       </figure>
     </div>
     <p className="rule-clear-choice"><Icon name="undo" size={23}/>
-      <strong>Tap or click the same start again to clear.</strong></p>
+      <strong>Changed your mind? Tap patch 1 again — or tap Cancel — to uncheck it.</strong></p>
     <p className="rule-card-note"><strong>Whole patch outlined.</strong><br/>Arrows select, not steer.</p>
   </div>;
 }
 
-export function TutorialCards({ onClose, onFinish, onFinishHome, dailyReady = false, soundControl }: {
-  onClose: () => void; onFinish: () => void; onFinishHome?: () => void; dailyReady?: boolean; soundControl: ReactNode;
+export function TutorialCards({ onClose, onFinish, onFinishHome, onNextLesson, dailyReady = false, soundControl }: {
+  onClose: () => void; onFinish: () => void; onFinishHome?: () => void; onNextLesson?: () => void; dailyReady?: boolean; soundControl: ReactNode;
 }) {
   const [index, setIndex] = useState(0);
   const content = useRef<HTMLDivElement>(null);
@@ -217,15 +217,19 @@ export function TutorialCards({ onClose, onFinish, onFinishHome, dailyReady = fa
         </li>)}
       </ol>
       {last && <p className="rule-unlock-banner" data-testid="demo-unlock-banner">
-        <Icon name="check" size={16}/>{dailyReady ? "Demo done — Today's Daily is ready to play!" : 'Demo done — Daily & Practice are unlocked!'}
+        <Icon name="check" size={16}/>{dailyReady ? "Daily unlocked! Jump in or try another guided game." : 'Daily & Practice are unlocked!'}
       </p>}
-      <div className={`dialog-actions ${last && onFinishHome && dailyReady ? 'rule-final-actions' : ''}`}>
+      <div className={`dialog-actions ${(last && (onNextLesson || (onFinishHome && dailyReady))) || !last ? 'rule-final-actions' : ''}`}>
         <button className="secondary-button" onClick={() => index === 0 ? onClose() : setIndex(index - 1)}>
-          {index === 0 ? 'Back home' : 'Back'}</button>
-        {last && onFinishHome && dailyReady && <button className="secondary-button" onClick={onFinishHome}>
+          {index === 0 ? 'Home' : 'Back'}</button>
+        {!last && <button className="secondary-button" onClick={onFinish}>
+          {dailyReady ? 'Skip to Daily' : 'Skip cards'}</button>}
+        {last && onNextLesson && <button className="secondary-button" onClick={onNextLesson}>
+          More guided</button>}
+        {last && !onNextLesson && onFinishHome && dailyReady && <button className="secondary-button" onClick={onFinishHome}>
           <Icon name="home" size={15}/>Home</button>}
         <button className="primary-button" onClick={() => last ? onFinish() : setIndex(index + 1)}>
-          {last ? (dailyReady ? 'Play Daily' : 'Ready to play') : 'Next card'}<Icon name="arrow" size={16}/></button>
+          {last ? (dailyReady ? 'Play Daily' : 'Ready to play') : 'Next'}<Icon name="arrow" size={16}/></button>
       </div>
     </footer>
   </Modal>;

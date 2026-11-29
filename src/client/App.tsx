@@ -262,10 +262,24 @@ export default function App() {
     restartPlayback();
   }, [restartPlayback]);
 
-  const startWalkthrough = useCallback((): void => {
-    begin({ puzzle: TUTORIAL, kind: 'guide', edition: null, number: null });
-    setDialog('welcome');
+  const rememberGuides = useCallback((topics: readonly GuideTopic[]): GuideTopic[] => {
+    const seen = mergeGuideTopics(preferencesRef.current.seenGuides, topics);
+    const next = { ...preferencesRef.current, seenGuides: seen };
+    preferencesRef.current = next;
+    setPreferences(next);
+    syncGuides(topics, bootstrap !== null && bootstrap.playerName !== null);
+    return seen;
+  }, [bootstrap, syncGuides]);
+
+  const startGuidedLesson = useCallback((index: number): void => {
+    const lesson = TUTORIAL_LESSONS[index] ?? TUTORIAL_LESSONS[0];
+    if (!lesson) return;
+    begin({ puzzle: lesson.puzzle, kind: 'guide', edition: null, number: null });
   }, [begin]);
+
+  const startWalkthrough = useCallback((): void => {
+    startGuidedLesson(0);
+  }, [startGuidedLesson]);
 
   const openRun = useCallback((next: Run, seen: readonly GuideTopic[]): void => {
     if (newTileGuides(next.puzzle.board, seen).length) {
@@ -546,7 +560,10 @@ export default function App() {
     finishedRevision.current = eventRevision;
     setArrivalComplete(true);
     audio.current?.finish(check.journey?.path ?? []);
-    if (run.kind === 'guide') return;
+    if (run.kind === 'guide') {
+      rememberGuides(['basics', 'rocks', 'bridges']);
+      return;
+    }
     setPreferences((current) => {
       const completed = current.completed.includes(run.puzzle.id) ? current.completed : [...current.completed, run.puzzle.id];
       if (run.kind !== 'studio') return completed === current.completed ? current : { ...current, completed };
@@ -554,7 +571,7 @@ export default function App() {
       const practice = advancePracticeWorlds(catalog, completed, recordPracticeMoves(previous, run.puzzle, moves.length));
       return completed === current.completed && practice === current.practice ? current : { ...current, completed, practice };
     });
-  }, [run, roadReady, check.journey, campaign, catalog, moves.length]);
+  }, [run, roadReady, check.journey, campaign, catalog, moves.length, rememberGuides]);
 
   useEffect(() => {
     if (!allHomesArrived || resultRevealed || dialog || !boardReady) return;
@@ -698,15 +715,6 @@ export default function App() {
     setSolveId(null);
     setTimerGeneration((current) => current + 1);
     audio.current?.undo();
-  };
-
-  const rememberGuides = (topics: readonly GuideTopic[]): GuideTopic[] => {
-    const seen = mergeGuideTopics(preferencesRef.current.seenGuides, topics);
-    const next = { ...preferencesRef.current, seenGuides: seen };
-    preferencesRef.current = next;
-    setPreferences(next);
-    syncGuides(topics, bootstrap !== null && bootstrap.playerName !== null);
-    return seen;
   };
 
   const finishWalkthrough = (skip: boolean): void => {
@@ -943,7 +951,7 @@ export default function App() {
     moves.length >= rules.budget ? 'Exchange limit reached. Start a fresh island.' :
     run?.kind === 'guide' ? guideProbe?.instruction ?? (guideStage === 'frame' ? 'Choose the glowing frame.' : !first ? 'Tap the orange patch.' : 'Tap the blue patch.') :
     !first ? shape.rows > 1 && shape.cols > 1 ? 'Pick patch 1 (top-left)' :
-      shape.rows > shape.cols ? 'Pick patch 1 (top)' : 'Pick patch 1 (left)' : 'Pick patch 2 · tap 1st to cancel';
+      shape.rows > shape.cols ? 'Pick patch 1 (top)' : 'Pick patch 1 (left)' : 'Pick patch 2';
   const earnedRank = won && published && run?.kind === 'daily' && myRank?.edition === run.edition && myRank.rank !== null ? myRank : null;
   const rankLabel = run?.edition === bootstrap?.edition?.id ? 'today' : `on ${todayLabel}`;
   const pendingTopics = pendingRun ? newTileGuides(pendingRun.puzzle.board, preferences.seenGuides) : [];
@@ -1133,6 +1141,10 @@ export default function App() {
           {POSTCARD_PREVIEW && won && run.kind === 'daily' && <button className="text-button postcard-results-button"
             onClick={() => setResultDismissed(false)}><Icon name="trophy" size={16}/>Results</button>}
         </div>
+        {!won && first && !busy && !travelerMoving && <button type="button" className="cancel-pick-button" data-testid="cancel-selection"
+          onClick={() => { setFirst(null); setHover(null); setSelectionFeedback(null); }} aria-label="Cancel chosen patch">
+          <Icon name="close" size={14}/><span>Cancel</span>
+        </button>}
         <div className="view-selector" role="group" aria-label="Map view">
           <button className={`view-option ${!preferences.flat ? 'selected' : ''}`} aria-label="3D map" aria-pressed={!preferences.flat} disabled={busy}
             onClick={() => setPreferences((current) => current.flat ? { ...current, flat: false } : current)}><Icon name="cube" size={14}/><span>3D</span></button>
@@ -1140,11 +1152,32 @@ export default function App() {
             onClick={() => setPreferences((current) => current.flat ? current : { ...current, flat: true })}><Icon name="grid" size={14}/><span>Flat</span></button>
         </div>
         </div>
-        {completionOpen && run.kind === 'guide' && <TutorialCards soundControl={soundToggle}
+        {completionOpen && run.kind === 'guide' && guideLessonIndex === 0 && <TutorialCards soundControl={soundToggle}
           dailyReady={Boolean(bootstrap?.edition && homeDaily.state.status === 'ready')}
           onClose={visitToday}
+          onNextLesson={() => { rememberGuides(['basics', 'rocks', 'bridges']); startGuidedLesson(1); }}
           onFinishHome={() => { rememberGuides(['basics', 'rocks', 'bridges']); visitToday(); }}
           onFinish={() => { rememberGuides(['basics', 'rocks', 'bridges']); finishWalkthrough(false); }}/>}
+        {completionOpen && run.kind === 'guide' && guideLessonIndex > 0 && guideLesson && <Modal
+          title={`${guideLesson.name} complete.`} kind="guide" className="completion-dialog guided-complete-dialog"
+          eyebrow="GUIDED GAME" emblem={<Icon name="check" size={24}/>} headerControl={soundToggle}
+          closeIcon="home" closeLabel="Back to home" onClose={visitToday}>
+          <div className="guided-complete-body">
+            <GuideCourier portrait/>
+            <p className="dialog-intro">{guideLesson.takeaway}</p>
+          </div>
+          <div className="dialog-actions rule-final-actions">
+            <button className="secondary-button" onClick={visitToday}><Icon name="home" size={15}/>Home</button>
+            {nextGuideLesson ? (
+              <button className="primary-button" onClick={() => startGuidedLesson(guideLessonIndex + 1)}>
+                Next guided <Icon name="arrow" size={15}/></button>
+            ) : (
+              <button className="secondary-button" onClick={() => setDialog('atlas')}><Icon name="map" size={15}/>Practice</button>
+            )}
+            <button className={nextGuideLesson ? 'secondary-button' : 'primary-button'} onClick={() => finishWalkthrough(false)}>
+              {bootstrap?.edition && homeDaily.state.status === 'ready' ? 'Play Daily' : 'Home'}<Icon name="arrow" size={15}/></button>
+          </div>
+        </Modal>}
         {completionOpen && run.kind !== 'guide' && <Modal title={CRAFT_PREVIEW ? "Everyone's home." : standingsOpen ? 'Daily Top 10.' : run.kind === 'daily' ? 'Your daily result.' : 'Practice complete.'}
           kind="guide" className="completion-dialog" eyebrow={CRAFT_PREVIEW ? 'A GOOD LITTLE JOURNEY' : 'FIELD GUIDE'} emblem={<Icon name="trophy" size={25}/>} headerControl={soundToggle} closeIcon="home" closeLabel="Back to home" onClose={visitToday}>
         <div ref={resultCard} className={`result-card ${run.puzzle.minimum === moves.length ? 'perfect-result' : ''} ${reducedMotion ? '' : 'celebrate-completion'} ${standingsOpen ? 'standings-view' : ''}`} data-testid="result-card">
@@ -1299,9 +1332,13 @@ export default function App() {
     {dialog === 'guide' && <Modal title="How to find a way." kind="guide" headerControl={soundToggle} closeIcon={screen === 'home' ? 'home' : 'close'} onClose={() => setDialog(null)} wide>
       <section className="guide-replay-card" aria-labelledby="guide-replay-title" data-testid="guide-replay-card">
         <GuideCourier portrait/>
-        <div className="guide-replay-copy"><h3 id="guide-replay-title">Replay walkthrough</h3>
-          <p>One lesson. Six short cards.</p><small>No timer. No rank.</small></div>
-        <button className="primary-button" onClick={startWalkthrough}><Icon name="play" size={17}/>Replay walkthrough</button>
+        <div className="guide-replay-copy"><h3 id="guide-replay-title">Guided games</h3>
+          <p>Short hands-on islands to learn every rule.</p><small>No timer. No rank.</small></div>
+        <div className="guide-lesson-buttons">
+          <button className="primary-button" onClick={() => startGuidedLesson(0)}><Icon name="play" size={15}/>1. Swap basics</button>
+          <button className="secondary-button" onClick={() => startGuidedLesson(1)}><Icon name="play" size={15}/>2. Fixed &amp; Bridges</button>
+          <button className="secondary-button" onClick={() => startGuidedLesson(3)}><Icon name="play" size={15}/>3. 3-tile strips</button>
+        </div>
       </section>
       <div className="dialog-welcome">
         <LandscapeIllustration theme={run?.puzzle.theme ?? 'meadow'}/>

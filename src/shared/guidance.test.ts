@@ -101,6 +101,23 @@ test('the hands-on lesson requires three real exchanges, including changing both
     assert.equal(canTraverse(solved, below, { row: 2, col: 4 }), false);
   });
 
+  test('the strip chapter solves in two swaps using both wide and tall 3-tile frames', () => {
+    const lesson = TUTORIAL_LESSONS[3];
+    assert.ok(lesson);
+    assert.equal(lesson.puzzle.area, 3);
+    assert.equal(lesson.moves.length, 2);
+    const [first, second] = lesson.moves;
+    assert.ok(first && second);
+    assert.equal(first.rows, 1);
+    assert.equal(first.cols, 3);
+    assert.equal(second.rows, 3);
+    assert.equal(second.cols, 1);
+    const afterFirst = applySwap(lesson.puzzle.board, first, rulesFor(lesson.puzzle, 'daily'), 0);
+    assert.equal(checkPuzzle(afterFirst, lesson.puzzle).solved, false);
+    const solved = applySwap(afterFirst, second, rulesFor(lesson.puzzle, 'daily'), 1);
+    assert.equal(checkPuzzle(solved, lesson.puzzle).solved, true);
+  });
+
   test('every tile in a preoutlined guided patch selects the same anchor without guessing other patches', () => {
     for (const move of [
       TUTORIAL_MOVES[0], TUTORIAL_MOVES[1],

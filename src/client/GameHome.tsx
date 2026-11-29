@@ -64,7 +64,7 @@ export function GameHome(props: HomeProps) {
         <div className="home-signpost-heading"><Icon name={complete ? 'check' : learning ? 'book' : 'leaf'} size={20}/>
           <span className="eyebrow">{complete ? 'TODAY COMPLETE' : learning ? 'STEP 1 · QUICK DEMO' : "TODAY'S DAILY"}</span></div>
         <h2 id="home-daily-title">{learning ? 'Finish demo to unlock Daily.' : edition?.puzzle.title ?? 'A road at your own pace.'}</h2>
-        {learning && <p id="home-demo-lock" className="home-demo-lock">1 short swap lesson + 6 quick cards unlock Today's Daily.</p>}
+        {learning && <p id="home-demo-lock" className="home-demo-lock">1 short guided game unlocks Today's Daily.</p>}
         {daily.status === 'checking' && <p className="home-status" role="status">Checking today. No clock yet.</p>}
         {daily.status === 'error' && <p className="inline-error" role="alert">{daily.message}</p>}
         {daily.status === 'unavailable' && <p>A new Daily is not available. Practice is open.</p>}
