@@ -97,9 +97,9 @@ export const TUTORIAL_LESSONS: readonly TutorialLesson[] = [
     moves: TUTORIAL_MOVES,
     startShape: TUTORIAL_START_SHAPE,
     repairs: [
-      { first: 'Tap the orange patch.', second: 'Tap the blue patch.', detail: 'Changed your mind? Tap patch 1 again to uncheck it.' },
+      { first: 'Tap the orange patch.', second: 'Tap the blue patch.', detail: 'Changed your mind? Tap × on patch 1 (or tap it again) to uncheck.' },
       { first: 'Pick the next road patch.', second: 'Swap road and water.', detail: 'Water moves to the other patch. Grass and water are not walkable.' },
-      { first: 'Find the last little road.', second: 'Connect every home.', detail: 'A, then B, then C. No diagonals or visiting a square twice.' },
+      { first: 'Find the last little road.', second: 'Connect every home.', detail: 'A, then B, then C. Leave or enter any home from up, down, left, or right.' },
     ],
     probes: [],
     takeaway: 'The whole road comes first. Then the courier visits every home in order.',

@@ -62,6 +62,7 @@ interface BoardProps {
   onReady: (ready: boolean) => void;
   onCell: (cell: Cell) => void;
   onHover: (cell: Cell | null) => void;
+  onClearFirst?: () => void;
   onBusy: (busy: boolean) => void;
   onFallback: (message: string) => void;
   onProjection: (axes: FrameAxes) => void;
@@ -135,6 +136,7 @@ export function BoardView(props: BoardProps) {
   const [worldReady, setWorldReady] = useState(false);
   const [artReady, setArtReady] = useState(!garden || areGardenImagesLoaded(crafted));
   const [startMarkers, setStartMarkers] = useState<StartMarker[]>([]);
+  const [cancelChip, setCancelChip] = useState<{ x: number; y: number } | null>(null);
   const [blockedLink, setBlockedLink] = useState<BlockedLink | null>(null);
   const size = props.board.length;
   const arrowPath = frameArrowPath(props.shape, props.flat ? FLAT_AXES : props.axes);
@@ -309,6 +311,12 @@ export function BoardView(props: BoardProps) {
         return next && marker.x === next.x && marker.y === next.y && marker.width === next.width && marker.height === next.height &&
           marker.row === next.row && marker.col === next.col && marker.number === next.number && marker.preview === next.preview;
       }) ? current : markers);
+      const firstBox = !props.busy && !props.locked && props.first ? boundsFor(props.first, props.shape) : null;
+      const chip = firstBox ? {
+        x: Math.round(Math.max(4, Math.min(stageBox.width - 32, firstBox.x + firstBox.width - stageBox.x - 14))),
+        y: Math.round(Math.max(4, Math.min(stageBox.height - 32, firstBox.y - stageBox.y - 12))),
+      } : null;
+      setCancelChip((current) => current?.x === chip?.x && current?.y === chip?.y ? current : chip);
     };
     let frame = 0;
     const schedule = (): void => {
@@ -610,6 +618,14 @@ export function BoardView(props: BoardProps) {
         <path d={arrowPath} stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>)}
     </div>}
+    {!props.busy && !props.locked && props.first && props.onClearFirst && cancelChip && <button
+      type="button" className="patch-cancel-chip" data-testid="patch-cancel-chip"
+      style={{ left: cancelChip.x, top: cancelChip.y }}
+      aria-label="Uncheck chosen patch 1" title="Uncheck patch 1"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => { event.stopPropagation(); props.onClearFirst?.(); }}>
+      <Icon name="close" size={14}/>
+    </button>}
     {blockedLink && <svg className="guide-blocked-link" data-testid="guide-blocked-link" aria-hidden="true">
       <g>
         <path d={`M${blockedLink.x1 * .7 + blockedLink.x2 * .3} ${blockedLink.y1 * .7 + blockedLink.y2 * .3}L${blockedLink.x1 * .3 + blockedLink.x2 * .7} ${blockedLink.y1 * .3 + blockedLink.y2 * .7}`}

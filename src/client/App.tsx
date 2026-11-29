@@ -561,7 +561,7 @@ export default function App() {
     setArrivalComplete(true);
     audio.current?.finish(check.journey?.path ?? []);
     if (run.kind === 'guide') {
-      rememberGuides(['basics', 'rocks', 'bridges']);
+      if (!nextGuideLesson) rememberGuides(['basics', 'rocks', 'bridges']);
       return;
     }
     setPreferences((current) => {
@@ -571,7 +571,7 @@ export default function App() {
       const practice = advancePracticeWorlds(catalog, completed, recordPracticeMoves(previous, run.puzzle, moves.length));
       return completed === current.completed && practice === current.practice ? current : { ...current, completed, practice };
     });
-  }, [run, roadReady, check.journey, campaign, catalog, moves.length, rememberGuides]);
+  }, [run, roadReady, check.journey, campaign, catalog, moves.length, nextGuideLesson, rememberGuides]);
 
   useEffect(() => {
     if (!allHomesArrived || resultRevealed || dialog || !boardReady) return;
@@ -1126,7 +1126,9 @@ export default function App() {
             ? <div className="countdown-go" role="status">Go!</div> : null}
           playback={playback} busy={busy} paused={dialog !== null || completionOpen} onProjection={setFrameAxes}
           onGuideBounds={updateGuideBounds} onArrival={onArrival} onJourneyEnd={onJourneyEnd}
-          onCell={onCell} onHover={onHover} onBusy={setBusy} onFallback={fallback}/>
+          onCell={onCell} onHover={onHover}
+          onClearFirst={() => { setFirst(null); setHover(null); setSelectionFeedback(null); }}
+          onBusy={setBusy} onFallback={fallback}/>
         <div className="board-footer">
         <div key={invalidPick} className={`island-status ${feedback ? 'selection-warning' : ''}`}
           data-selection-error={selectionFeedback ? 'tap' : feedback ? 'hover' : undefined}
@@ -1152,32 +1154,25 @@ export default function App() {
             onClick={() => setPreferences((current) => current.flat ? current : { ...current, flat: true })}><Icon name="grid" size={14}/><span>Flat</span></button>
         </div>
         </div>
-        {completionOpen && run.kind === 'guide' && guideLessonIndex === 0 && <TutorialCards soundControl={soundToggle}
-          dailyReady={Boolean(bootstrap?.edition && homeDaily.state.status === 'ready')}
-          onClose={visitToday}
-          onNextLesson={() => { rememberGuides(['basics', 'rocks', 'bridges']); startGuidedLesson(1); }}
-          onFinishHome={() => { rememberGuides(['basics', 'rocks', 'bridges']); visitToday(); }}
-          onFinish={() => { rememberGuides(['basics', 'rocks', 'bridges']); finishWalkthrough(false); }}/>}
-        {completionOpen && run.kind === 'guide' && guideLessonIndex > 0 && guideLesson && <Modal
+        {completionOpen && run.kind === 'guide' && nextGuideLesson && guideLesson && <Modal
           title={`${guideLesson.name} complete.`} kind="guide" className="completion-dialog guided-complete-dialog"
-          eyebrow="GUIDED GAME" emblem={<Icon name="check" size={24}/>} headerControl={soundToggle}
+          eyebrow={guideLessonIndex === 0 ? 'GUIDED 1 / 3' : 'GUIDED 2 / 3'} emblem={<Icon name="check" size={24}/>} headerControl={soundToggle}
           closeIcon="home" closeLabel="Back to home" onClose={visitToday}>
           <div className="guided-complete-body">
             <GuideCourier portrait/>
             <p className="dialog-intro">{guideLesson.takeaway}</p>
           </div>
-          <div className="dialog-actions rule-final-actions">
+          <div className="dialog-actions guided-two-actions">
             <button className="secondary-button" onClick={visitToday}><Icon name="home" size={15}/>Home</button>
-            {nextGuideLesson ? (
-              <button className="primary-button" onClick={() => startGuidedLesson(guideLessonIndex + 1)}>
-                Next guided <Icon name="arrow" size={15}/></button>
-            ) : (
-              <button className="secondary-button" onClick={() => setDialog('atlas')}><Icon name="map" size={15}/>Practice</button>
-            )}
-            <button className={nextGuideLesson ? 'secondary-button' : 'primary-button'} onClick={() => finishWalkthrough(false)}>
-              {bootstrap?.edition && homeDaily.state.status === 'ready' ? 'Play Daily' : 'Home'}<Icon name="arrow" size={15}/></button>
+            <button className="primary-button" onClick={() => startGuidedLesson(guideLessonIndex + 1)}>
+              {guideLessonIndex === 0 ? 'Next: Fixed & Bridges' : 'Next: 3-tile strips'} <Icon name="arrow" size={15}/></button>
           </div>
         </Modal>}
+        {completionOpen && run.kind === 'guide' && !nextGuideLesson && <TutorialCards soundControl={soundToggle}
+          dailyReady={Boolean(bootstrap?.edition && homeDaily.state.status === 'ready')}
+          onClose={visitToday}
+          onFinishHome={() => { rememberGuides(['basics', 'rocks', 'bridges']); visitToday(); }}
+          onPractice={() => { rememberGuides(['basics', 'rocks', 'bridges']); continuePractice(); }}/>}
         {completionOpen && run.kind !== 'guide' && <Modal title={CRAFT_PREVIEW ? "Everyone's home." : standingsOpen ? 'Daily Top 10.' : run.kind === 'daily' ? 'Your daily result.' : 'Practice complete.'}
           kind="guide" className="completion-dialog" eyebrow={CRAFT_PREVIEW ? 'A GOOD LITTLE JOURNEY' : 'FIELD GUIDE'} emblem={<Icon name="trophy" size={25}/>} headerControl={soundToggle} closeIcon="home" closeLabel="Back to home" onClose={visitToday}>
         <div ref={resultCard} className={`result-card ${run.puzzle.minimum === moves.length ? 'perfect-result' : ''} ${reducedMotion ? '' : 'celebrate-completion'} ${standingsOpen ? 'standings-view' : ''}`} data-testid="result-card">
@@ -1343,7 +1338,7 @@ export default function App() {
       <div className="dialog-welcome">
         <LandscapeIllustration theme={run?.puzzle.theme ?? 'meadow'}/>
         <p className="dialog-intro"><strong>The whole road comes first.</strong> Connect A, then B, then C, in the shown order.
-          The traveler waits at A until the complete trail is ready.</p>
+          Homes connect in any direction (up, down, left, right) — you can enter and leave from any side. The traveler waits at A until the complete trail is ready.</p>
       </div>
       <div className="guide-steps">
         {[['Choose a frame', 'Each island uses one frame family. Later Practice teaches three-square strips, four-square gardens and L patches. Choose its pictured orientation; terrain never rotates.'],
