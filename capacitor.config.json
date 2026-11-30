@@ -1,0 +1,13 @@
+{
+  "appId": "com.onesmalldetour.game",
+  "appName": "One Small Detour",
+  "webDir": "dist/mobile",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "backgroundColor": "#f5f2e9"
+  }
+}

@@ -1416,4 +1416,111 @@
 .patch-cancel-chip:active {
   transform: scale(0.92);
 }
+.account-button {
+  min-height: 40px;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 12px;
+  max-width: 124px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-dialog .account-section {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.account-dialog .account-current {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.account-dialog .account-current strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.account-dialog .account-name-form {
+  display: grid;
+  gap: 6px;
+}
+.account-dialog .account-name-form label {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.account-dialog .account-name-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.account-dialog .account-name-row input {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+}
+.account-dialog .account-availability {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.account-dialog .account-availability.is-ok { color: var(--green); }
+.account-dialog .account-availability.is-taken,
+.account-dialog .account-availability.is-error { color: var(--error); }
+.account-dialog .account-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+.account-dialog h3 {
+  margin: 0 0 4px;
+  font: 600 17px/1.2 var(--serif);
+  color: var(--ink);
+}
+.account-dialog .account-sync-copy {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.account-dialog .account-oauth-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.account-dialog .account-oauth-btn {
+  min-height: 44px;
+  font-size: 13.5px;
+  justify-content: center;
+}
+.account-dialog .account-feedback.is-ok {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 10px;
+  background: var(--surface-selected);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.account-dialog .account-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 460px) {
+  .account-dialog .account-oauth-buttons { grid-template-columns: minmax(0, 1fr); }
+}
 

@@ -5,6 +5,8 @@ import { isPracticeAccount } from '../shared/practiceProgress.ts';
 import type { PracticeAccount, PracticeState } from '../shared/practiceProgress.ts';
 import { isDailyReminderSettings } from '../shared/reminders.ts';
 import type { DailyReminderPreference, DailyReminderSettings } from '../shared/reminders.ts';
+import { editionForDate, findPuzzle, getCatalog, nextReset } from '../shared/puzzles.ts';
+import { apiBaseUrl, ensureCloudSession, getCloudToken, STANDALONE_APP } from './cloudAuth.ts';
 
 export class GameApiError extends Error {
   readonly code: string | null;
@@ -48,12 +50,31 @@ export function takeStorageNotice(): string | null {
 async function request<T>(url: string, guard: (data: unknown) => data is T, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Content-Type', 'application/json');
-  if (import.meta.env.DEV) headers.set('X-Detour-Player', playerId());
-  const response = await fetch(url, {
+  if (STANDALONE_APP) {
+    const token = getCloudToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+  } else if (typeof import.meta.env !== 'undefined' && import.meta.env.DEV) {
+    headers.set('X-Detour-Player', playerId());
+  }
+  const target = STANDALONE_APP && url.startsWith('/api/') ? `${apiBaseUrl()}${url}` : url;
+  const response = await fetch(target, {
     ...options,
     headers,
   });
-  const data: unknown = await response.json();
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new GameApiError(
+        response.ok
+          ? 'The village sent an unreadable response. Please refresh and try again.'
+          : 'The village board could not be reached.',
+        null,
+      );
+    }
+    throw error;
+  }
   if (!response.ok) {
     throw new GameApiError(isRecord(data) && typeof data['error'] === 'string' ? data['error'] : 'The village board could not be reached.',
       isRecord(data) && typeof data['code'] === 'string' ? data['code'] : null);
@@ -110,6 +131,13 @@ function fetchStandings(edition: string, force = false): Promise<DailyLeaderboar
 function fetchPlace(id: string): Promise<Puzzle> {
   const cached = placeCache.get(id);
   if (cached) return Promise.resolve(cached);
+  if (STANDALONE_APP) {
+    const localPuzzle = findPuzzle(id, 3);
+    if (localPuzzle) {
+      placeCache.set(id, localPuzzle);
+      return Promise.resolve(localPuzzle);
+    }
+  }
   const running = placeInFlight.get(id);
   if (running) return running;
   const controller = new AbortController();
@@ -136,12 +164,38 @@ function fetchPlace(id: string): Promise<Puzzle> {
 }
 
 export const gameApi = {
-  bootstrap: (): Promise<Bootstrap> => request('/api/bootstrap?campaign=3',
-    (data): data is Bootstrap => isBootstrap(data) && data.campaignRevision === 3),
+  bootstrap: async (): Promise<Bootstrap> => {
+    if (STANDALONE_APP) {
+      await ensureCloudSession();
+      try {
+        return await request('/api/bootstrap?campaign=3',
+          (data): data is Bootstrap => isBootstrap(data) && data.campaignRevision === 3);
+      } catch (error) {
+        console.warn('Cloud bootstrap unavailable, falling back to offline Practice mode:', error);
+        const now = new Date();
+        return {
+          campaignRevision: 3,
+          edition: editionForDate(now),
+          catalog: getCatalog(3),
+          source: 'local',
+          community: 'One Small Detour',
+          playerName: null,
+          seenGuides: [],
+          now: now.toISOString(),
+          nextReset: nextReset(now),
+          seasonComplete: false,
+        };
+      }
+    }
+    return request('/api/bootstrap?campaign=3',
+      (data): data is Bootstrap => isBootstrap(data) && data.campaignRevision === 3);
+  },
   place: (id: string): Promise<Puzzle> => fetchPlace(id),
   prefetchPlace: (id: string): void => {
     if (placeCache.has(id) || placeInFlight.has(id)) return;
-    void fetchPlace(id).catch(() => { /* Prefetch is best-effort; explicit opens report errors. */ });
+    void fetchPlace(id).catch((error: unknown) => {
+      console.debug('Best-effort place prefetch skipped:', id, error);
+    });
   },
   practiceProgress: (): Promise<PracticeAccount> => progressRequest('GET'),
   savePracticeProgress: (generation: number, state: PracticeState): Promise<PracticeAccount> => progressRequest('POST', { generation, ...state }),
@@ -164,7 +218,9 @@ export const gameApi = {
   prefetchStandings: (edition: string): void => {
     const cached = standingsCache.get(edition);
     if ((cached && Date.now() - cached.fetchedAt < STANDINGS_FRESH_MS) || standingsInFlight.has(edition)) return;
-    void fetchStandings(edition, false).catch(() => { /* Background prefetch is best-effort. */ });
+    void fetchStandings(edition, false).catch((error: unknown) => {
+      console.debug('Best-effort standings prefetch skipped:', edition, error);
+    });
   },
   standings: (edition: string, force = false): Promise<DailyLeaderboard> => fetchStandings(edition, force),
   rememberGuides: async (topics: readonly GuideTopic[]): Promise<void> => {

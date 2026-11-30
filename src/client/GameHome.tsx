@@ -6,6 +6,7 @@ import type { HomeDailyState } from './useDailyHome.ts';
 import type { DailyClock } from './nextDaily.ts';
 import { NextDailyCountdown } from './NextDailyCountdown.tsx';
 import { DailyReminderControl } from './DailyReminderControl.tsx';
+import { apkDownloadUrl, STANDALONE_APP } from './cloudAuth.ts';
 
 interface HomeProps {
   edition: Edition | null;
@@ -43,12 +44,13 @@ export function GameHome(props: HomeProps) {
   const ready = daily.status === 'ready' || daily.status === 'complete';
   const date = edition ? new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${edition.id}T12:00:00Z`)) : 'ONE SMALL DETOUR';
+  const apkUrl = STANDALONE_APP ? apkDownloadUrl() : null;
   return <main className="game-home" data-testid="game-home"
     data-daily-state={guestComplete ? 'guest-complete' : daily.status} data-first-visit={firstVisit}>
     <section className="home-hero" aria-labelledby="home-title">
       <div className="home-picture" aria-hidden="true">{crafted ? <CraftScene/> : <LandscapeIllustration theme={edition?.puzzle.theme ?? 'meadow'}/>}</div>
       <div className="home-welcome">
-        <p className="eyebrow">{props.local ? 'LOCAL REHEARSAL / ' : ''}{date}</p>
+        <p className="eyebrow">{props.local && !STANDALONE_APP ? 'LOCAL REHEARSAL / ' : ''}{date}</p>
         <h1 id="home-title" tabIndex={-1}>{complete ? 'A good road home.' : learning ? 'A little way home.' : 'Your little detour awaits.'}</h1>
         <p>{complete ? 'Today is done. Your journey goes on.' : 'Move the land. Get everyone home.'}</p>
         <ol className="home-route journey-order" aria-label="Connect A, then B, then C">
@@ -113,10 +115,14 @@ export function GameHome(props: HomeProps) {
         </div>
       </section>
     </div>
-    <DailyReminderControl key={props.reminderIdentity} signedIn={props.signedIn} local={props.local}/>
-    <footer className="home-footnote">{guestComplete ? 'Guest finishes stay on this device. Daily ranks need a Reddit sign-in.' :
-      complete ? 'Your saved finish stays. Your rank can change.' :
+    {!STANDALONE_APP && <DailyReminderControl key={props.reminderIdentity} signedIn={props.signedIn} local={props.local}/>}
+    <footer className="home-footnote">{guestComplete
+      ? STANDALONE_APP
+        ? 'Guest finishes stay on this device. Sign in from Profile to save Daily ranks.'
+        : 'Guest finishes stay on this device. Daily ranks need a Reddit sign-in.'
+      : complete ? 'Your saved finish stays. Your rank can change.' :
       'One shared island each day. 1,000 roads in Practice.'}
+      {apkUrl && <a className="secondary-button home-guide-button" href={apkUrl} target="_blank" rel="noopener noreferrer" download data-testid="apk-download-link">Download Android APK</a>}
       {!learning && <button className="secondary-button home-guide-button" onClick={props.onGuide}><Icon name="book" size={15}/>Guide</button>}</footer>
   </main>;
 }

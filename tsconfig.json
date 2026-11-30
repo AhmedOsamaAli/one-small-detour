@@ -25,5 +25,5 @@
     "moduleDetection": "force",
     "skipLibCheck": true
   },
-  "include": ["src/shared", "src/server", "src/local"]
+  "include": ["src/shared", "src/server", "src/local", "src/cloud"]
 }

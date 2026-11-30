@@ -1,0 +1,19 @@
+name = "one-small-detour-api"
+main = "src/cloud/worker.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "one-small-detour-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+COMMUNITY_NAME = "One Small Detour"
+ALLOWED_ORIGINS = "https://one-small-detour.pages.dev"
+# Set secrets with:
+#   npx wrangler secret put JWT_SECRET
+# Optional OAuth client IDs (comma-separated Web / iOS / Android client IDs):
+# GOOGLE_CLIENT_IDS = ""
+# APPLE_CLIENT_IDS = ""

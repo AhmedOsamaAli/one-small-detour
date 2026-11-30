@@ -258,20 +258,30 @@ export const SEASON_START = '2026-11-11';
 export const STARTER_DAILY_START = '2026-11-16';
 const DAY = 86_400_000;
 
+const DAILY_WEEKLY_BANDS: readonly (readonly number[])[] = [
+  [5, 6, 7, 8],
+  [6, 7, 8, 9],
+  [7, 8, 9, 10],
+  [8, 9, 10, 11],
+  [9, 10, 11, 12, 13],
+  [11, 12, 13, 14, 15],
+  [4, 5, 7, 10, 12, 14],
+];
+
 export function dailyMinimum(dateId: string): number {
   const day = Math.floor((Date.parse(`${dateId}T00:00:00Z`) - Date.parse(`${STARTER_DAILY_START}T00:00:00Z`)) / DAY);
   if (!Number.isInteger(day) || day < 0) throw new Error('The gradual Daily schedule starts on 2026-11-16.');
-  let minimum = 3;
-  for (let offset = 1; offset <= day; offset++) {
-    const choices = offset < 7 ? [3, 3, 4, 4, 5] : offset < 14 ? [3, 4, 4, 5, 5, 6, 7] :
-      [3, 4, 4, 5, 5, 6, 6, 7, 8, 10];
-    const date = new Date(Date.parse(`${STARTER_DAILY_START}T00:00:00Z`) + offset * DAY).toISOString().slice(0, 10);
-    const seed = seedOf(`detour:difficulty-v1:${date}`);
-    const target = offset % 7 === 6 ? 3 + seed % 2 : choices[seed % choices.length];
-    if (target === undefined) throw new Error('The Daily difficulty schedule has no candidate.');
-    minimum = Math.max(minimum - 2, Math.min(minimum + 2, target));
-  }
-  return minimum;
+  if (day === 0) return 3;
+  const choices = day < 7
+    ? [3, 4, 4, 5, 5, 6]
+    : day < 14
+      ? [4, 5, 6, 7, 8, 9]
+      : DAILY_WEEKLY_BANDS[day % DAILY_WEEKLY_BANDS.length];
+  if (!choices?.length) throw new Error('The Daily difficulty schedule has no candidate.');
+  const seed = seedOf(`detour:difficulty-v2:${dateId}`);
+  const target = choices[seed % choices.length];
+  if (target === undefined) throw new Error('The Daily difficulty schedule has no candidate.');
+  return target;
 }
 
 export function puzzleDate(id: string): Date | null {

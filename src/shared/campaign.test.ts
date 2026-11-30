@@ -54,10 +54,10 @@ test('the first Practice title stays consistent across catalogs and details with
   }
 });
 
-test('future shared Dailies vary gradually without changing the existing frame rules', () => {
+test('future shared Dailies regularly produce genuinely difficult puzzles without changing the existing frame rules', () => {
   const start = Date.parse(`${STARTER_DAILY_START}T12:00:00Z`);
   const layouts = new Set<string>();
-  for (const offset of [0, 1, 7, 30, 364]) {
+  for (const offset of [0, 1, 7, 19, 30, 364]) {
     const date = new Date(start + offset * 86_400_000);
     const puzzle = dailyPuzzleForDate(date);
     assert.ok(puzzle);
@@ -69,12 +69,15 @@ test('future shared Dailies vary gradually without changing the existing frame r
     assert.deepEqual(dailyPuzzleForDate(new Date(`${date.toISOString().slice(0, 10)}T23:59:59Z`)), puzzle);
     layouts.add(roadFingerprint(puzzle.board));
   }
-  assert.equal(layouts.size, 5);
+  assert.equal(layouts.size, 6);
   const year = Array.from({ length: 365 }, (_, offset) => dailyMinimum(new Date(start + offset * 86_400_000).toISOString().slice(0, 10)));
-  assert.ok(year.slice(0, 7).every((minimum) => minimum >= 3 && minimum <= 5));
-  assert.ok(year.slice(7, 14).every((minimum) => minimum >= 3 && minimum <= 7));
-  assert.ok(year.every((minimum, index) => minimum >= 3 && minimum <= 10 && (!index || Math.abs(minimum - (year[index - 1] ?? minimum)) <= 2)));
-  assert.ok(year.slice(14).some((minimum) => minimum >= 8));
-  assert.ok(year.slice(14).some((minimum) => minimum === 3));
+  assert.ok(year.slice(0, 7).every((minimum) => minimum >= 3 && minimum <= 6));
+  assert.ok(year.slice(7, 14).every((minimum) => minimum >= 4 && minimum <= 9));
+  const mainYear = year.slice(14);
+  assert.ok(mainYear.every((minimum) => minimum >= 4 && minimum <= 15));
+  assert.ok(mainYear.filter((minimum) => minimum >= 8).length > mainYear.length * 0.5, 'Over half of post-ramp Dailies should be hard (>= 8 moves).');
+  assert.ok(mainYear.filter((minimum) => minimum >= 12).length >= 30, 'Master-tier Dailies (>= 12 moves) should appear regularly.');
+  assert.ok(mainYear.some((minimum) => minimum === 15), 'Peak 15-move Master Dailies should be reachable.');
+  assert.ok(mainYear.some((minimum) => minimum <= 5), 'Occasional approachable breather Dailies should still appear.');
   assert.ok(year.some((minimum, index) => index > 0 && minimum < (year[index - 1] ?? minimum)));
 });

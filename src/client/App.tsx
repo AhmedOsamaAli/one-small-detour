@@ -34,9 +34,12 @@ import { loadLandscapeArt } from './LandscapeArt.tsx';
 import { GameHome } from './GameHome.tsx';
 import { useDailyHome } from './useDailyHome.ts';
 import { createDailyClock } from './nextDaily.ts';
+import { AccountDialog } from './AccountDialog.tsx';
+import { ensureCloudSession, setCloudToken, STANDALONE_APP } from './cloudAuth.ts';
+import type { CloudAccount } from './cloudAuth.ts';
 
 type Kind = 'daily' | 'studio' | 'guide';
-type Dialog = 'guide' | 'atlas' | 'erase' | 'erase-practice' | 'welcome' | 'tour-tools' | 'tour-places' | 'tiles' | null;
+type Dialog = 'guide' | 'atlas' | 'erase' | 'erase-practice' | 'welcome' | 'tour-tools' | 'tour-places' | 'tiles' | 'account' | null;
 interface Run { puzzle: Puzzle; kind: Kind; edition: string | null; number: number | null }
 interface Notice { message: string; error: boolean }
 
@@ -137,6 +140,7 @@ export default function App() {
   const [transition, setTransition] = useState<Transition | null>(null);
   const transitionId = useRef(0);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [cloudAccount, setCloudAccount] = useState<CloudAccount | null>(null);
   const [notice, setNotice] = useState<Notice | null>(initial.warning ? { message: initial.warning, error: true } : null);
   const [soundOn, setSoundOn] = useState(false);
   const audio = useRef<IslandAudio | null>(null);
@@ -327,6 +331,19 @@ export default function App() {
   }, [startWalkthrough, notify, syncGuides]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!STANDALONE_APP || !bootstrap || bootstrap.playerName === null) return;
+    let cancelled = false;
+    void ensureCloudSession()
+      .then((session) => {
+        if (!cancelled) setCloudAccount(session?.player ?? null);
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not refresh cloud account:', error);
+        if (!cancelled) setCloudAccount(null);
+      });
+    return () => { cancelled = true; };
+  }, [bootstrap]);
   useEffect(() => {
     if (!loading && !loadError && screen !== 'game') {
       document.getElementById(screen === 'home' ? 'home-title' : 'saved-daily-title')?.focus({ preventScroll: true });
@@ -998,6 +1015,11 @@ export default function App() {
         <BrandMark/><span className="wordmark-full">one small detour<span className="wordmark-dot">.</span></span><span className="wordmark-compact">detour.</span>
       </button>
       <nav className="header-nav" aria-label="Game navigation">
+        {STANDALONE_APP && <button className="secondary-button account-button" disabled={loading}
+          onClick={() => { setDialogError(null); setDialog('account'); }}
+          aria-label="Player profile and sign-in" title="Unique player name & sign-in" data-testid="account-button">
+          <span>{cloudAccount?.isCustomName ? cloudAccount.username : 'Profile'}</span>
+        </button>}
         <button className="icon-button map-toggle" disabled={!bootstrap || loading} onClick={() => { setDialogError(null); setDialog('atlas'); }}
           aria-label="Practice map" title="Practice map"><Icon name="map"/></button>
         {soundToggle}
@@ -1353,7 +1375,7 @@ export default function App() {
         The clock starts after 3, 2, 1 and stops on the winning exchange.</p></div></div>
       <div className="guide-footnotes">
         <p><Icon name="trophy" size={18}/><span>Practice stars reward efficient routes. Keep your highest stars, and discover better roads by replaying.
-          Finish an island's stops and collect 45 of its 60 stars to open the next one. Daily ranking is separate.</span></p>
+          Finish an island's stops and collect 40 of its 60 stars to open the next one. Daily ranking is separate.</span></p>
         <p><Icon name="check" size={18}/><span>Every completed exchange counts. There is no Undo in Daily or Practice.</span></p>
         <p><Icon name="grid" size={18}/><span>Keyboard: arrows choose a square; Space selects it; Escape clears a cut. Flat map has individual labeled buttons.</span></p>
         <p><Icon name="lock" size={18}/><span>Saved scores are yours to control. <button className="text-button data-management-link"
@@ -1362,6 +1384,17 @@ export default function App() {
           <button className="text-button data-management-link" onClick={() => { setDialogError(null); setDialog('erase-practice'); }}>Manage Practice progress</button></span></p>
       </div>
     </Modal>}
+
+    {STANDALONE_APP && dialog === 'account' && <AccountDialog
+      account={cloudAccount}
+      soundControl={soundToggle}
+      onUpdated={(updated, restored) => {
+        setCloudAccount(updated);
+        setBootstrap((current) => current ? { ...current, playerName: updated.username } : current);
+        if (restored) void load();
+      }}
+      onErase={() => { setDialogError(null); setDialog('erase'); }}
+      onClose={() => setDialog(null)}/>}
 
     {dialog === 'atlas' && <Modal title="Practice map." kind="map" className="adventure-dialog" headerControl={soundToggle} closeIcon="home" closeLabel="Back to home" onClose={visitToday} wide>
       <AdventureMap places={bootstrap?.catalog ?? []} completed={preferences.completed} progress={practiceProgress} currentId={run?.puzzle.id ?? ''}
@@ -1402,6 +1435,11 @@ export default function App() {
         const erasedRevision = currentRevision.current;
         setPublishing(true);
         void Promise.all([...guideWrites.current]).then(() => gameApi.erase()).then(() => {
+          if (STANDALONE_APP) {
+            setCloudToken(null);
+            setCloudAccount(null);
+            setBootstrap((current) => current ? { ...current, playerName: null } : current);
+          }
           saveRequest.current++;
           setAutoSaveSuppressed(true);
           if (rankEdition && firstDailyResultOnly(rankEdition)) setReplayMode('removed');
@@ -1413,7 +1451,9 @@ export default function App() {
           setDialog(null);
           if (erasedLanding && erasedRevision === currentRevision.current) visitToday();
           else if (screen === 'home') homeDaily.refresh();
-          notify('Your leaderboard records and inbox reminders were removed.');
+          notify(STANDALONE_APP
+            ? 'Your account, leaderboard records, and synced data were removed.'
+            : 'Your leaderboard records and inbox reminders were removed.');
         })
           .catch((error: unknown) => { console.error('Could not erase leaderboard data:', error); setDialogError(messageOf(error)); })
           .finally(() => setPublishing(false));

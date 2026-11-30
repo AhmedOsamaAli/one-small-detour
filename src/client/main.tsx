@@ -8,10 +8,19 @@ import './art.css';
 import './craft.css';
 import './home.css';
 import App from './App.tsx';
+import { STANDALONE_APP } from './cloudAuth.ts';
 import { trackViewport } from './viewport.ts';
 
 const stopViewport = trackViewport();
 import.meta.hot?.dispose(stopViewport);
+
+if (STANDALONE_APP && 'serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('./sw.js').catch((error: unknown) => {
+      console.warn('Service worker registration skipped:', error);
+    });
+  });
+}
 
 class GameBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   override state: { error: Error | null } = { error: null };

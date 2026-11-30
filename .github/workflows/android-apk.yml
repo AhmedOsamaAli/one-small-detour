@@ -1,0 +1,140 @@
+name: Build Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      api_base:
+        description: 'Cloudflare Worker API base URL (e.g. https://one-small-detour-api.example.workers.dev)'
+        required: false
+        default: ''
+      version_name:
+        description: 'App version name (defaults to tag or package.json version)'
+        required: false
+        default: ''
+      publish_release:
+        description: 'Attach the APK to a free GitHub Release'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify typecheck, tests, and builds
+        run: npm run check
+
+      - name: Build standalone mobile web bundle
+        env:
+          VITE_API_BASE: ${{ inputs.api_base || vars.VITE_API_BASE || '' }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || '' }}
+          VITE_APPLE_CLIENT_ID: ${{ vars.VITE_APPLE_CLIENT_ID || '' }}
+          VITE_APK_DOWNLOAD_URL: ${{ vars.VITE_APK_DOWNLOAD_URL || '' }}
+        run: npm run build:mobile
+
+      - name: Prepare Capacitor Android project
+        env:
+          APK_VERSION_NAME: ${{ inputs.version_name || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || '') }}
+          APK_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          npm install --no-save --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap add android
+          npm run android:configure
+          npx cap sync android
+
+      - name: Decode optional release keystore
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            chmod 600 "$RUNNER_TEMP/release.keystore"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.signed == 'true' && format('{0}/release.keystore', runner.temp) || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk ../one-small-detour-android.apk
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../one-small-detour-android.apk
+          fi
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: one-small-detour-android-apk
+          path: one-small-detour-android.apk
+          retention-days: 90
+
+      - name: Publish free GitHub Release with APK
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('apk-build-{0}', github.run_number) }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          NOTES="Free Android APK for **One Small Detour**. Download \`one-small-detour-android.apk\` on your Android phone and open it to install."
+          if [ "$SIGNED" != "true" ]; then
+            NOTES="$NOTES\n\n_Note: Built with debug signing for instant free testing. Add ANDROID_KEYSTORE_* secrets for permanent release signing across updates._"
+          fi
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" one-small-detour-android.apk --clobber
+          else
+            gh release create "$TAG_NAME" one-small-detour-android.apk \
+              --target "$GITHUB_SHA" \
+              --title "One Small Detour ($TAG_NAME)" \
+              --notes "$(printf '%b' "$NOTES")"
+          fi
+
+      - name: Write build summary
+        run: |
+          {
+            echo "### Android APK ready"
+            echo "- File: \`one-small-detour-android.apk\`"
+            echo "- Signing: \`${{ steps.signing.outputs.signed == 'true' && 'release keystore' || 'debug keystore (instant install)' }}\`"
+            echo "- Direct latest Release URL (once published): \`https://github.com/${{ github.repository }}/releases/latest/download/one-small-detour-android.apk\`"
+          } >> "$GITHUB_STEP_SUMMARY"

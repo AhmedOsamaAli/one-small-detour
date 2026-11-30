@@ -9,7 +9,11 @@
   },
   "scripts": {
     "dev": "vite --config vite.local.config.ts",
+    "dev:mobile": "vite --config vite.mobile.config.ts",
     "build": "vite build",
+    "build:mobile": "vite build --config vite.mobile.config.ts",
+    "preview:mobile": "vite preview --config vite.mobile.config.ts",
+    "android:configure": "node tools/configure-android.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p tsconfig.tools.json",
     "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test \"src/**/*.test.ts\"",
     "check": "npm run typecheck && npm test && npm run build",
