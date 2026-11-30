@@ -1,0 +1,58 @@
+name: Deploy Cloud API (Cloudflare Worker + D1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      d1_database_id:
+        description: 'Cloudflare D1 database ID (optional if saved in D1_DATABASE_ID repo variable)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-cloud:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify cloud backend tests and types
+        run: npm run typecheck && node --experimental-strip-types --no-warnings=ExperimentalWarning --test src/cloud/cloud.test.ts
+
+      - name: Validate Cloudflare configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          D1_DATABASE_ID: ${{ inputs.d1_database_id || vars.D1_DATABASE_ID || '' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$JWT_SECRET" ] || [ -z "$D1_DATABASE_ID" ]; then
+            echo "::error::Missing required Cloudflare settings. Configure secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, JWT_SECRET and variable/input D1_DATABASE_ID."
+            exit 1
+          fi
+          if [ "${#JWT_SECRET}" -lt 16 ]; then
+            echo "::error::JWT_SECRET must be at least 16 characters."
+            exit 1
+          fi
+          sed -i "s|REPLACE_WITH_YOUR_D1_DATABASE_ID|$D1_DATABASE_ID|g" wrangler.toml
+
+      - name: Apply D1 migrations and deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+        run: |
+          npx --yes wrangler@4 d1 migrations apply one-small-detour-db --remote
+          printf '%s' "$JWT_SECRET" | npx --yes wrangler@4 secret put JWT_SECRET
+          npx --yes wrangler@4 deploy

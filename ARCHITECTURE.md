@@ -10,8 +10,8 @@ flowchart LR
   U --> A[Validated game API]
   A --> R[Shared rules and ordered route check]
   A --> D[Deterministic Daily and Practice catalog]
-  A --> I[Reddit authenticated context]
-  A --> S[Redis attempts, ranks and progress]
+  A --> I[Reddit Devvit context or Cloud JWT auth]
+  A --> S[Redis or Cloudflare D1 storage]
   L[Loopback rehearsal adapter] --> A
   G[Offline constructors and exact audits] --> D
 ```
@@ -75,6 +75,13 @@ are guarded by shared contracts.
 [`index.ts`](src/server/index.ts) supplies Devvit's Reddit identity and Redis
 adapters. Client-submitted user IDs are not native authentication.
 
+For the standalone mobile PWA and Android APK, [`src/cloud/worker.ts`](src/cloud/worker.ts),
+[`src/cloud/auth.ts`](src/cloud/auth.ts), and [`src/cloud/d1Stores.ts`](src/cloud/d1Stores.ts)
+mount the same validated game API on Cloudflare Workers + D1 SQLite, adding
+HS256 JWT sessions, globally unique case-insensitive player names, RS256
+Google/Apple JWKS ID-token verification, per-IP auth rate limiting, body-size
+limits, and full account erasure across all tables.
+
 Daily start tokens bind an edition/player/version to server time. On completion
 the server replays the submitted exchanges and validates the full road.
 First-result reservation and retry logic keep the original ranked finish
@@ -94,10 +101,6 @@ Native clients do not send the local identity header.
 Content generation runs offline. Older banks and refinements remain immutable
 for compatibility and archive replay. Changing an active bank requires replay,
 certificate, hash and migration checks, not simply more scramble moves.
-
-The promotional-film composition, private narration credentials, source audio,
-render cache and full-frame exports are kept outside this repository. Selected
-public gallery images are the only packaging artifacts copied in.
 
 ## Four-family Practice construction
 

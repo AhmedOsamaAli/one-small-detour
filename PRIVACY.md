@@ -1,7 +1,8 @@
 # Privacy and data handling
 
-This describes the implemented game. It is not a claim that a public Reddit
-deployment has been reviewed or approved.
+This document describes how One Small Detour handles player data across the
+Reddit Devvit app, the standalone mobile PWA / Android APK, and local
+development.
 
 ## Browser-only information
 
@@ -16,9 +17,8 @@ Practice worlds additionally keep the lowest move count for
 each completed Practice stop and the number of opened campaign islands in that
 same browser record. Stars are derived from those move counts, not time.
 Earlier completion-only discoveries keep a completion star without inventing
-move history. This browser-only record is included in the v0.1.10 and v0.1.11
-test builds. From the v0.1.12 test build, the game additionally syncs
-it for signed-in players; it is never part of a Daily leaderboard.
+move history. For signed-in players, Practice progress is synced to their
+account; it is never part of a Daily leaderboard.
 
 Campaign unlocking is based on those browser-local discoveries. It is not a
 competitive or server-authoritative entitlement. Unfinished
@@ -197,6 +197,18 @@ data** in the game guide to remove their records.
 
 The local server binds to `127.0.0.1`; do not expose this development service as
 an authenticated public leaderboard.
+
+## Standalone mobile & cloud accounts
+
+When played as a standalone PWA or Android APK without a configured cloud API,
+progress stays entirely on the device. When connected to the optional
+Cloudflare Worker + D1 backend (`src/cloud/`), the server issues a signed
+HS256 session token and stores only the player's chosen unique username,
+optional Google/Apple subject identifier (`sub`), Practice snapshot, guide
+flags, timed attempts, and Daily scores. Passwords are never collected.
+Selecting **Delete account & data** (`DELETE /api/me`) purges the player row,
+scores, first-daily locks, active attempts, guides, and Practice progress from
+D1 and clears the local session token.
 
 ## No extra profiling or collection
 
