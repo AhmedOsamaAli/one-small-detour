@@ -132,7 +132,7 @@ export function AccountDialog({
     title={welcomeMode ? 'Pick your player name.' : 'Player profile.'}
     kind="guide"
     className="account-dialog"
-    eyebrow={welcomeMode ? 'WELCOME TO ONE SMALL DETOUR' : 'UNIQUE NAME & SYNC'}
+    eyebrow={welcomeMode ? 'WELCOME TO DETOUR' : 'UNIQUE NAME & SYNC'}
     emblem={<Icon name="trophy" size={24}/>}
     headerControl={soundControl}
     closeIcon="close"

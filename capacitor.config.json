@@ -1,6 +1,6 @@
 {
   "appId": "com.onesmalldetour.game",
-  "appName": "One Small Detour",
+  "appName": "Detour",
   "webDir": "dist/mobile",
   "server": {
     "androidScheme": "https"

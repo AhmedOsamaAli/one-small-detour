@@ -43,7 +43,7 @@ export function GameHome(props: HomeProps) {
   const learning = firstVisit && !complete;
   const ready = daily.status === 'ready' || daily.status === 'complete';
   const date = edition ? new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', timeZone: 'UTC' })
-    .format(new Date(`${edition.id}T12:00:00Z`)) : 'ONE SMALL DETOUR';
+    .format(new Date(`${edition.id}T12:00:00Z`)) : STANDALONE_APP ? 'DETOUR' : 'ONE SMALL DETOUR';
   const apkUrl = STANDALONE_APP ? apkDownloadUrl() : null;
   return <main className="game-home" data-testid="game-home"
     data-daily-state={guestComplete ? 'guest-complete' : daily.status} data-first-visit={firstVisit}>

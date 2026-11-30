@@ -1044,9 +1044,9 @@ export default function App() {
     <a className="skip-link" href={screen === 'game' ? '#game-controls' : screen === 'results' ? '#saved-daily-controls' : '#home-controls'}>
       {screen === 'game' ? 'Skip to game controls' : 'Skip to choices'}</a>
     <header className="site-header">
-      <button className="wordmark" disabled={loading || busy || publishing} onClick={visitToday} aria-label="One Small Detour, home"
+      <button className="wordmark" disabled={loading || busy || publishing} onClick={visitToday} aria-label={STANDALONE_APP ? 'Detour, home' : 'One Small Detour, home'}
         title={run && moves.length > 0 && !roadReady ? 'Home. Unfinished swaps are not saved.' : 'Home'}>
-        <BrandMark/><span className="wordmark-full">one small detour<span className="wordmark-dot">.</span></span><span className="wordmark-compact">detour.</span>
+        <BrandMark/><span className="wordmark-full">{STANDALONE_APP ? 'detour' : 'one small detour'}<span className="wordmark-dot">.</span></span><span className="wordmark-compact">detour.</span>
       </button>
       <nav className="header-nav" aria-label="Game navigation">
         {STANDALONE_APP && <button className="secondary-button account-button" disabled={loading}
@@ -1325,7 +1325,7 @@ export default function App() {
 
     {notice && <div className={`toast ${notice.error ? 'toast-error' : ''}`} role={notice.error ? 'alert' : 'status'}><Icon name={notice.error ? 'warning' : 'check'} size={18}/><span>{notice.message}</span><button aria-label="Dismiss message" onClick={() => setNotice(null)}><Icon name="close" size={15}/></button></div>}
 
-    {dialog === 'welcome' && <Modal title={CRAFT_PREVIEW ? 'A little way home.' : 'Move a little world.'} kind="guide" eyebrow={CRAFT_PREVIEW ? 'ONE SMALL DETOUR' : 'FIELD GUIDE'} className="walkthrough-dialog" emblem={<GuideCourier portrait/>} headerControl={soundToggle} closeIcon="home" onClose={visitToday}>
+    {dialog === 'welcome' && <Modal title={CRAFT_PREVIEW ? 'A little way home.' : 'Move a little world.'} kind="guide" eyebrow={CRAFT_PREVIEW ? (STANDALONE_APP ? 'DETOUR' : 'ONE SMALL DETOUR') : 'FIELD GUIDE'} className="walkthrough-dialog" emblem={<GuideCourier portrait/>} headerControl={soundToggle} closeIcon="home" onClose={visitToday}>
       {CRAFT_PREVIEW ? <CraftScene/> : <p className="tour-eyebrow">1 / 3 · THE GOAL</p>}
       <div className="tutorial-goal" data-testid="tutorial-goal">
         <GuideIllustration step={3}/>
