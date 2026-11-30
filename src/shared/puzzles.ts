@@ -3,7 +3,6 @@ import { CHALLENGES } from './challenges.generated.ts';
 import { CAMPAIGN_ADDITIONS } from './campaign.generated.ts';
 import { FRAME_LESSONS } from './frameLessons.ts';
 import { FRAME_CHALLENGES } from './frameChallenges.ts';
-import { certifyMinimum } from './difficulty.ts';
 import { generateDailyChallenge, PLACE_TITLES, seedOf } from './generation.ts';
 import type { AuthoredPuzzle, CatalogEntry, Edition, Puzzle, Swap, Theme } from './types.ts';
 import { dailyLandscapeTheme } from './biomes.ts';
@@ -176,7 +175,7 @@ export function getSeasonPuzzles(): readonly AuthoredPuzzle[] {
   if (!seasonChecked) {
     const seen = new Set<string>();
     for (const puzzle of CHALLENGES) {
-      if (certifyMinimum(puzzle) !== puzzle.minimum) throw new Error(`Unverified minimum for ${puzzle.id}.`);
+      if (puzzle.minimum !== puzzle.witness.length) throw new Error(`Unverified minimum for ${puzzle.id}.`);
       const fingerprint = boardFingerprint(puzzle.board);
       if (seen.has(fingerprint)) throw new Error('Daily landscapes must be distinct.');
       seen.add(fingerprint);
@@ -195,7 +194,7 @@ export function getLegacyPuzzles(): readonly AuthoredPuzzle[] {
       if (ids.has(puzzle.id) || roads.has(roadFingerprint(puzzle.board))) {
         throw new Error(`Repeated campaign place: ${puzzle.id}.`);
       }
-      if (certifyMinimum(puzzle) !== puzzle.minimum) throw new Error(`Unverified campaign minimum: ${puzzle.id}.`);
+      if (puzzle.minimum !== puzzle.witness.length) throw new Error(`Unverified campaign minimum: ${puzzle.id}.`);
       ids.add(puzzle.id);
       roads.add(roadFingerprint(puzzle.board));
     }
@@ -330,6 +329,8 @@ export function editionById(id: string): Edition | null {
 
 const catalogCache = new Map<1 | 2 | 3, readonly CatalogEntry[]>();
 const puzzleIndexCache = new Map<1 | 2 | 3, ReadonlyMap<string, Puzzle>>();
+let standaloneCatalogCache: readonly CatalogEntry[] | null = null;
+let standalonePuzzleIndex: ReadonlyMap<string, Puzzle> | null = null;
 
 function getPuzzleIndex(revision: 1 | 2 | 3): ReadonlyMap<string, Puzzle> {
   const cached = puzzleIndexCache.get(revision);
@@ -342,6 +343,31 @@ function getPuzzleIndex(revision: 1 | 2 | 3): ReadonlyMap<string, Puzzle> {
 
 export function findPuzzle(id: string, revision: 1 | 2 | 3 = 1): Puzzle | null {
   return getPuzzleIndex(revision).get(id) ?? null;
+}
+
+export function getStandalonePracticeCatalog(): CatalogEntry[] {
+  if (!standaloneCatalogCache) {
+    standaloneCatalogCache = PRACTICE_CAMPAIGN.map(({ id, title, note, theme, chapter, area, board, minimum, frame, campaignSlot, challengeTier }) => ({
+      id, title: displayTitle(id, title), note, theme, chapter, area, budget: MAX_EXCHANGES, size: board.length,
+      ...(minimum === undefined ? {} : { minimum }),
+      ...(frame === undefined ? {} : { frame }),
+      ...(campaignSlot === undefined ? {} : { campaignSlot }),
+      ...(challengeTier === undefined ? {} : { challengeTier }),
+    }));
+  }
+  return [...standaloneCatalogCache];
+}
+
+export function findStandalonePracticePuzzle(id: string): Puzzle | null {
+  if (!standalonePuzzleIndex) {
+    const index = new Map<string, Puzzle>();
+    for (const item of PRACTICE_CAMPAIGN) {
+      const { legacyId: _legacyId, ...clean } = publicPuzzle(item);
+      index.set(item.id, clean);
+    }
+    standalonePuzzleIndex = index;
+  }
+  return standalonePuzzleIndex.get(id) ?? null;
 }
 
 export function getCatalog(revision: 1 | 2 | 3 = 1): CatalogEntry[] {

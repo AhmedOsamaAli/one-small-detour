@@ -1,5 +1,5 @@
 import { applySwap, checkPuzzle, legalSwaps, MAX_EXCHANGES, patchCells, walkable } from './rules.ts';
-import { certifyMinimum, pavingLowerBound, replayPuzzle } from './difficulty.ts';
+import { certifyMinimum, replayPuzzle } from './difficulty.ts';
 import type { Anchor, AuthoredPuzzle, Board, Cell, Goal, Swap, Theme } from './types.ts';
 
 export const PRACTICE_TARGETS = [1, 2, 2, 3, 3, 4, 5, 2, 3, 3, 4, 4, 5, 6, 2, 3, 4, 4, 5, 5, 6, 2, 3, 3, 4, 5, 5, 6, 2, 3, 4, 4, 5, 6, 6, 2, 3, 4, 4, 5, 5, 6] as const;
@@ -36,10 +36,72 @@ interface ChallengeRequest {
   chapter: number;
 }
 
+function fastMissingPaving(walk: Uint8Array, size: number, dist: Int16Array, deque: Int16Array): number {
+  const count = size * size;
+  const target = count - 1;
+  dist.fill(32767);
+  let head = count;
+  let tail = count;
+  dist[0] = 0;
+  deque[tail++] = 0;
+  while (head < tail) {
+    const best = deque[head++]!;
+    const cost = dist[best]!;
+    if (best === target) return cost;
+    const row = Math.floor(best / size);
+    const col = best - row * size;
+    if (row > 0) {
+      const next = best - size;
+      const w = walk[next]!;
+      const cand = cost + (w ? 0 : 1);
+      if (cand < dist[next]!) {
+        dist[next] = cand;
+        if (w) deque[--head] = next;
+        else deque[tail++] = next;
+      }
+    }
+    if (row + 1 < size) {
+      const next = best + size;
+      const w = walk[next]!;
+      const cand = cost + (w ? 0 : 1);
+      if (cand < dist[next]!) {
+        dist[next] = cand;
+        if (w) deque[--head] = next;
+        else deque[tail++] = next;
+      }
+    }
+    if (col > 0) {
+      const next = best - 1;
+      const w = walk[next]!;
+      const cand = cost + (w ? 0 : 1);
+      if (cand < dist[next]!) {
+        dist[next] = cand;
+        if (w) deque[--head] = next;
+        else deque[tail++] = next;
+      }
+    }
+    if (col + 1 < size) {
+      const next = best + 1;
+      const w = walk[next]!;
+      const cand = cost + (w ? 0 : 1);
+      if (cand < dist[next]!) {
+        dist[next] = cand;
+        if (w) deque[--head] = next;
+        else deque[tail++] = next;
+      }
+    }
+  }
+  throw new Error('Difficulty proof could not cross the landscape.');
+}
+
 export function generateChallenge(request: ChallengeRequest): AuthoredPuzzle {
   const { minimum } = request;
   if (!Number.isInteger(minimum) || minimum < 1 || minimum > 6) throw new Error('Unsupported challenge difficulty.');
   const size = minimum <= 2 ? 6 : minimum <= 4 ? 8 : 10;
+  const count = size * size;
+  const walk = new Uint8Array(count);
+  const dist = new Int16Array(count);
+  const deque = new Int16Array(count * 3);
   for (let attempt = 0; attempt < 32; attempt++) {
     const seed = (request.seed + attempt * 3053) >>> 0;
     const random = randomSource(seed);
@@ -52,10 +114,12 @@ export function generateChallenge(request: ChallengeRequest): AuthoredPuzzle {
       else row++;
       path.push({ row, col });
     }
+    walk.fill(0);
     for (const cell of path) {
       const line = grid[cell.row];
       if (!line) throw new Error('Generator route left the map.');
       line[cell.col] = 'o';
+      walk[cell.row * size + cell.col] = 1;
     }
     const allAnchors: Anchor[] = ['A', 'B', 'C', 'D', 'E', 'F'];
     const journey = allAnchors.slice(0, size === 6 ? 3 : size === 8 ? 5 : 6);
@@ -77,10 +141,29 @@ export function generateChallenge(request: ChallengeRequest): AuthoredPuzzle {
       for (let trial = 0; trial < 1200; trial++) {
         const move = legal[Math.floor(random() * legal.length)];
         if (!move) throw new Error('Generator has no legal patch exchange.');
-        const next = applySwap(board, move, { areas: [2], budget: minimum }, depth - 1);
-        if (Math.ceil(pavingLowerBound(next, [], journey) / 2) !== depth) continue;
+        const a0 = move.a.row * size + move.a.col;
+        const b0 = move.b.row * size + move.b.col;
+        const delta = move.rows === 2 ? size : 1;
+        const a1 = a0 + delta;
+        const b1 = b0 + delta;
+        const wa0 = walk[a0]!;
+        const wb0 = walk[b0]!;
+        const wa1 = walk[a1]!;
+        const wb1 = walk[b1]!;
+        if (wa0 === wb0 && wa1 === wb1) continue;
+        walk[a0] = wb0;
+        walk[b0] = wa0;
+        walk[a1] = wb1;
+        walk[b1] = wa1;
+        if (Math.ceil(fastMissingPaving(walk, size, dist, deque) / 2) !== depth) {
+          walk[a0] = wa0;
+          walk[b0] = wb0;
+          walk[a1] = wa1;
+          walk[b1] = wb1;
+          continue;
+        }
+        board = applySwap(board, move, { areas: [2], budget: minimum }, depth - 1);
         corruption.push(move);
-        board = next;
         found = true;
         break;
       }

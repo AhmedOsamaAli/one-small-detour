@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { findStandalonePracticePuzzle, getStandalonePracticeCatalog } from '../shared/puzzles.ts';
 import { RuleError } from '../shared/rules.ts';
 import { isRecord } from '../shared/validation.ts';
 import { createGameApi } from '../server/service.ts';
@@ -251,6 +252,8 @@ export function createCloudApp(env: CloudEnv, options: CloudAppOptions = {}): Ho
     practice,
     source: 'local',
     community: () => env.COMMUNITY_NAME ?? 'One Small Detour',
+    catalog: () => getStandalonePracticeCatalog(),
+    findPlace: (id) => findStandalonePracticePuzzle(id),
     ...(options.now ? { now: options.now } : {}),
     player: async (request) => {
       const account = await resolvePlayer(request);

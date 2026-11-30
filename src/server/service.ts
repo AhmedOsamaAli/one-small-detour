@@ -7,7 +7,7 @@ import { COUNTDOWN_MS, firstDailyResultOnly, MAX_ATTEMPT_MS, TIMED_SCORE_VERSION
 import type { AttemptStore } from './attempts.ts';
 import type { GuideStore } from './guides.ts';
 import { isGuideTopics } from '../shared/guidance.ts';
-import type { Leaderboard, Mode, Player, RankedScore, ScoreRecord } from '../shared/types.ts';
+import type { CatalogEntry, Leaderboard, Mode, Player, Puzzle, RankedScore, ScoreRecord } from '../shared/types.ts';
 import type { DailyRankingStore } from './indexedRanking.ts';
 import type { DailyWrite, FirstDailyStatus } from './firstDaily.ts';
 import { isPracticeState, normalizePracticeState, projectPracticeSnapshot } from '../shared/practiceProgress.ts';
@@ -36,6 +36,8 @@ export interface GameServiceOptions {
   practice?: PracticeStore;
   reminders?: ReminderStore;
   postId?: () => string | undefined;
+  catalog?: (revision: 1 | 2 | 3) => CatalogEntry[];
+  findPlace?: (id: string, revision: 1 | 2 | 3) => Puzzle | null;
 }
 
 function campaignRevision(url: string): 1 | 2 | 3 {
@@ -140,6 +142,9 @@ export function createGameApi(options: GameServiceOptions): Hono {
     return c.json({ error: 'The village board could not be reached. Your puzzle is safe; please try again.', code: 'service_error' }, 503);
   });
 
+  const loadCatalog = options.catalog ?? getCatalog;
+  const loadPlace = options.findPlace ?? findPuzzle;
+
   api.get('/api/bootstrap', async (c) => {
     const now = clock();
     const revision = campaignRevision(c.req.url);
@@ -147,7 +152,7 @@ export function createGameApi(options: GameServiceOptions): Hono {
     const seenGuides = player ? await options.guides.seen(player.id) : [];
     return c.json({
       edition: editionForDate(now),
-      catalog: getCatalog(revision),
+      catalog: loadCatalog(revision),
       campaignRevision: revision,
       source: options.source,
       community: options.community(),
@@ -206,7 +211,7 @@ export function createGameApi(options: GameServiceOptions): Hono {
   });
 
   api.all('/api/me/progress', async (c) => {
-    const catalog = getCatalog(campaignRevision(c.req.url));
+    const catalog = loadCatalog(campaignRevision(c.req.url));
     const player = await options.player(c.req.raw);
     if (!player) return c.json({ error: 'Sign in to Reddit to sync your Practice stops across devices.', code: 'sign_in' }, 401);
     const store = options.practice;
@@ -230,7 +235,7 @@ export function createGameApi(options: GameServiceOptions): Hono {
   });
 
   api.get('/api/places/:id', (c) => {
-    const puzzle = findPuzzle(c.req.param('id'), campaignRevision(c.req.url));
+    const puzzle = loadPlace(c.req.param('id'), campaignRevision(c.req.url));
     if (!puzzle) return c.json({ error: 'That place is not in the atlas.', code: 'not_found' }, 404);
     c.header('Cache-Control', 'public, max-age=3600');
     return c.json(puzzle);

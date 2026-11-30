@@ -1,7 +1,7 @@
 import { GUIDE_TOPICS, isGuideTopic } from '../shared/guidance.ts';
 import { emptyPracticeSnapshot, isPracticeSnapshot, normalizePracticeState } from '../shared/practiceProgress.ts';
 import type { PracticeSnapshot, PracticeState } from '../shared/practiceProgress.ts';
-import { getCatalog } from '../shared/puzzles.ts';
+import { getStandalonePracticeCatalog } from '../shared/puzzles.ts';
 import { RuleError } from '../shared/rules.ts';
 import type { GuideTopic, ScoreRecord } from '../shared/types.ts';
 import { isScoreRecord } from '../shared/validation.ts';
@@ -273,7 +273,7 @@ export class D1PracticeStore implements PracticeStore {
     if (!text) return emptyPracticeSnapshot();
     const value: unknown = JSON.parse(text);
     if (!isPracticeSnapshot(value)) throw new Error('The saved Practice archive is invalid.');
-    normalizePracticeState(getCatalog(3), value);
+    normalizePracticeState(getStandalonePracticeCatalog(), value);
     return value;
   }
 

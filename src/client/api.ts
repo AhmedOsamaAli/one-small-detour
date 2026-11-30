@@ -5,7 +5,7 @@ import { isPracticeAccount } from '../shared/practiceProgress.ts';
 import type { PracticeAccount, PracticeState } from '../shared/practiceProgress.ts';
 import { isDailyReminderSettings } from '../shared/reminders.ts';
 import type { DailyReminderPreference, DailyReminderSettings } from '../shared/reminders.ts';
-import { editionForDate, findPuzzle, getCatalog, nextReset } from '../shared/puzzles.ts';
+import { editionForDate, findStandalonePracticePuzzle, getStandalonePracticeCatalog, nextReset } from '../shared/puzzles.ts';
 import { apiBaseUrl, ensureCloudSession, getCloudToken, STANDALONE_APP } from './cloudAuth.ts';
 
 export class GameApiError extends Error {
@@ -132,7 +132,7 @@ function fetchPlace(id: string): Promise<Puzzle> {
   const cached = placeCache.get(id);
   if (cached) return Promise.resolve(cached);
   if (STANDALONE_APP) {
-    const localPuzzle = findPuzzle(id, 3);
+    const localPuzzle = findStandalonePracticePuzzle(id);
     if (localPuzzle) {
       placeCache.set(id, localPuzzle);
       return Promise.resolve(localPuzzle);
@@ -176,7 +176,7 @@ export const gameApi = {
         return {
           campaignRevision: 3,
           edition: editionForDate(now),
-          catalog: getCatalog(3),
+          catalog: getStandalonePracticeCatalog(),
           source: 'local',
           community: 'One Small Detour',
           playerName: null,
