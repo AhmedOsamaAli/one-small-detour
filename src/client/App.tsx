@@ -46,6 +46,7 @@ interface Notice { message: string; error: boolean }
 const EMPTY_ROUTES: Cell[][] = [];
 const EMPTY_CELLS: readonly Cell[] = [];
 const EMPTY_CATALOG: readonly CatalogEntry[] = [];
+const NAME_PROMPTED_KEY = 'detour:name-prompted:1';
 const postcardQuery = new URLSearchParams(window.location.search).get('postcard');
 const POSTCARD_PREVIEW = postcardQuery !== '0';
 const miniatureQuery = new URLSearchParams(window.location.search).get('miniature');
@@ -141,6 +142,9 @@ export default function App() {
   const transitionId = useRef(0);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [cloudAccount, setCloudAccount] = useState<CloudAccount | null>(null);
+  const [cloudProviders, setCloudProviders] = useState<{ google: boolean; apple: boolean }>({ google: false, apple: false });
+  const [firstTimeNamePrompt, setFirstTimeNamePrompt] = useState(false);
+  const namePromptChecked = useRef(false);
   const [notice, setNotice] = useState<Notice | null>(initial.warning ? { message: initial.warning, error: true } : null);
   const [soundOn, setSoundOn] = useState(false);
   const audio = useRef<IslandAudio | null>(null);
@@ -331,16 +335,46 @@ export default function App() {
   }, [startWalkthrough, notify, syncGuides]);
 
   useEffect(() => { void load(); }, [load]);
+  const refreshCloudAccount = useCallback(async (): Promise<CloudAccount | null> => {
+    if (!STANDALONE_APP) return null;
+    try {
+      const session = await ensureCloudSession();
+      setCloudAccount(session?.player ?? null);
+      setCloudProviders(session?.availableProviders ?? { google: false, apple: false });
+      return session?.player ?? null;
+    } catch (error: unknown) {
+      console.warn('Could not refresh cloud account:', error);
+      setCloudAccount(null);
+      setCloudProviders({ google: false, apple: false });
+      return null;
+    }
+  }, []);
   useEffect(() => {
-    if (!STANDALONE_APP || !bootstrap || bootstrap.playerName === null) return;
+    if (!STANDALONE_APP || !bootstrap) return;
     let cancelled = false;
     void ensureCloudSession()
       .then((session) => {
-        if (!cancelled) setCloudAccount(session?.player ?? null);
+        if (cancelled) return;
+        const player = session?.player ?? null;
+        setCloudAccount(player);
+        setCloudProviders(session?.availableProviders ?? { google: false, apple: false });
+        if (player && !player.isCustomName && !namePromptChecked.current) {
+          namePromptChecked.current = true;
+          let alreadyPrompted = false;
+          try { alreadyPrompted = localStorage.getItem(NAME_PROMPTED_KEY) === '1'; }
+          catch (error) { console.warn('Could not read name prompt flag:', error); }
+          if (!alreadyPrompted) {
+            setFirstTimeNamePrompt(true);
+            setDialog((current) => current ?? 'account');
+          }
+        }
       })
       .catch((error: unknown) => {
         console.warn('Could not refresh cloud account:', error);
-        if (!cancelled) setCloudAccount(null);
+        if (!cancelled) {
+          setCloudAccount(null);
+          setCloudProviders({ google: false, apple: false });
+        }
       });
     return () => { cancelled = true; };
   }, [bootstrap]);
@@ -1387,14 +1421,25 @@ export default function App() {
 
     {STANDALONE_APP && dialog === 'account' && <AccountDialog
       account={cloudAccount}
+      availableProviders={cloudProviders}
+      welcomeMode={firstTimeNamePrompt}
       soundControl={soundToggle}
+      onRetryConnect={() => refreshCloudAccount()}
       onUpdated={(updated, restored) => {
+        try { localStorage.setItem(NAME_PROMPTED_KEY, '1'); }
+        catch (error) { console.warn('Could not save name prompt flag:', error); }
+        setFirstTimeNamePrompt(false);
         setCloudAccount(updated);
         setBootstrap((current) => current ? { ...current, playerName: updated.username } : current);
         if (restored) void load();
       }}
-      onErase={() => { setDialogError(null); setDialog('erase'); }}
-      onClose={() => setDialog(null)}/>}
+      onErase={() => { setFirstTimeNamePrompt(false); setDialogError(null); setDialog('erase'); }}
+      onClose={() => {
+        try { localStorage.setItem(NAME_PROMPTED_KEY, '1'); }
+        catch (error) { console.warn('Could not save name prompt flag:', error); }
+        setFirstTimeNamePrompt(false);
+        setDialog(null);
+      }}/>}
 
     {dialog === 'atlas' && <Modal title="Practice map." kind="map" className="adventure-dialog" headerControl={soundToggle} closeIcon="home" closeLabel="Back to home" onClose={visitToday} wide>
       <AdventureMap places={bootstrap?.catalog ?? []} completed={preferences.completed} progress={practiceProgress} currentId={run?.puzzle.id ?? ''}
@@ -1438,6 +1483,9 @@ export default function App() {
           if (STANDALONE_APP) {
             setCloudToken(null);
             setCloudAccount(null);
+            namePromptChecked.current = false;
+            try { localStorage.removeItem(NAME_PROMPTED_KEY); }
+            catch (error) { console.warn('Could not clear name prompt flag:', error); }
             setBootstrap((current) => current ? { ...current, playerName: null } : current);
           }
           saveRequest.current++;

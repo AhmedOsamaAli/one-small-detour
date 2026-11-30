@@ -29,7 +29,7 @@
 .home-demo-lock { color: var(--accent-ink); font-weight: 600; }
 .home-star-goal { color: var(--green); font-size: 13px; font-weight: 650; margin: -4px 0 9px; font-variant-numeric: tabular-nums; }
 .home-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; gap: 8px; margin-top: auto; }
-.app-shell .game-home .home-actions > :is(.primary-button, .secondary-button) { width: 100%; min-width: 0; min-height: 44px; justify-content: center; padding: 8px 6px; font-size: 14px; white-space: nowrap; text-align: center; line-height: 1.2; }
+.app-shell .game-home .home-actions > :is(.primary-button, .secondary-button) { width: 100%; min-width: 0; min-height: 44px; justify-content: center; padding: 8px 8px; font-size: 14px; white-space: normal; text-align: center; line-height: 1.2; }
 .app-shell .game-home .home-actions > :is(.primary-button, .secondary-button):disabled {
   color: var(--ink); background: var(--surface-soft); border-color: var(--border-strong); box-shadow: none; cursor: not-allowed; opacity: .86;
 }

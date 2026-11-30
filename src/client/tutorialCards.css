@@ -68,10 +68,10 @@
 .rule-unlock-banner { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 7px; padding: 5px 10px; border: 1px solid var(--accent-border); border-radius: 10px; background: var(--surface-selected); color: var(--green); font-size: 13px; font-weight: 650; line-height: 1.3; text-align: center; }
 .rule-unlock-banner > svg { flex-shrink: 0; }
 .rule-flash-dialog .dialog-actions { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; border: 0; gap: 8px; }
-.rule-flash-dialog .dialog-actions.rule-final-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.rule-flash-dialog .dialog-actions > button { min-height: 44px; padding-inline: 6px; font-size: 14px; white-space: nowrap; }
+.rule-flash-dialog .dialog-actions.rule-final-actions { grid-template-columns: minmax(0, .82fr) minmax(0, .92fr) minmax(0, 1.26fr); }
+.rule-flash-dialog .dialog-actions > button { min-width: 0; min-height: 44px; padding-inline: 6px; font-size: 13.5px; white-space: normal; text-align: center; line-height: 1.15; gap: 4px; }
 @media (max-width: 360px) {
-  .rule-flash-dialog .dialog-actions > button { font-size: 13px; padding-inline: 4px; }
+  .rule-flash-dialog .dialog-actions > button { font-size: 12.5px; padding-inline: 4px; }
 }
 @keyframes rule-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 360px) {
@@ -83,7 +83,7 @@
   .rule-fixed .tile-guide-glyph { max-width: 48px; }
   .rule-start-picture { height: 68px; }
   .rule-unlock-banner { font-size: 12px; padding: 4px 8px; margin-bottom: 5px; }
-  .rule-flash-dialog .dialog-actions > button { min-height: 42px; font-size: 14px; padding-inline: 8px; }
+  .rule-flash-dialog .dialog-actions > button { min-height: 42px; font-size: 12.5px; padding-inline: 4px; }
 }
 @media (max-width: 280px) {
   .rule-terrain-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

@@ -11,21 +11,39 @@ import type { CloudAccount } from './cloudAuth.ts';
 
 interface AccountDialogProps {
   account: CloudAccount | null;
+  availableProviders?: { google: boolean; apple: boolean };
+  welcomeMode?: boolean;
   soundControl: ReactNode;
+  onRetryConnect?: () => Promise<CloudAccount | null>;
   onUpdated: (account: CloudAccount, restored: boolean) => void;
   onErase: () => void;
   onClose: () => void;
 }
 
-export function AccountDialog({ account, soundControl, onUpdated, onErase, onClose }: AccountDialogProps) {
+export function AccountDialog({
+  account,
+  availableProviders = { google: false, apple: false },
+  welcomeMode = false,
+  soundControl,
+  onRetryConnect,
+  onUpdated,
+  onErase,
+  onClose,
+}: AccountDialogProps) {
   const [name, setName] = useState(account?.isCustomName ? account.username : '');
   const [availability, setAvailability] = useState<{ state: 'idle' | 'checking' | 'ok' | 'taken' | 'error'; message: string }>({
     state: 'idle', message: '',
   });
   const [saving, setSaving] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [authBusy, setAuthBusy] = useState<'google' | 'apple' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+
+  const googleClientReady = Boolean(typeof import.meta.env !== 'undefined' && import.meta.env['VITE_GOOGLE_CLIENT_ID']);
+  const appleClientReady = Boolean(typeof import.meta.env !== 'undefined' && import.meta.env['VITE_APPLE_CLIENT_ID']);
+  const showGoogle = availableProviders.google && googleClientReady;
+  const showApple = availableProviders.apple && appleClientReady;
 
   useEffect(() => {
     if (account?.isCustomName) {
@@ -70,10 +88,25 @@ export function AccountDialog({ account, soundControl, onUpdated, onErase, onClo
       const updated = await claimUniqueUsername(name);
       onUpdated(updated, false);
       setStatus(`Saved as ${updated.username}. Your Daily rank uses this unique name.`);
+      if (welcomeMode) onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save player name.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRetryConnect = async (): Promise<void> => {
+    if (!onRetryConnect) return;
+    setError(null);
+    setConnecting(true);
+    try {
+      const connected = await onRetryConnect();
+      if (!connected) setError('Still offline. Check your internet connection and try again.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not reach the game server.');
+    } finally {
+      setConnecting(false);
     }
   };
 
@@ -95,13 +128,28 @@ export function AccountDialog({ account, soundControl, onUpdated, onErase, onClo
     }
   };
 
-  return <Modal title="Player profile." kind="guide" className="account-dialog" eyebrow="UNIQUE NAME & SYNC"
-    emblem={<Icon name="trophy" size={24}/>} headerControl={soundControl} closeIcon="close" onClose={onClose}>
+  return <Modal
+    title={welcomeMode ? 'Pick your player name.' : 'Player profile.'}
+    kind="guide"
+    className="account-dialog"
+    eyebrow={welcomeMode ? 'WELCOME TO ONE SMALL DETOUR' : 'UNIQUE NAME & SYNC'}
+    emblem={<Icon name="trophy" size={24}/>}
+    headerControl={soundControl}
+    closeIcon="close"
+    onClose={onClose}>
     <div className="account-section">
       <div className="account-current">
         <span>Current name</span>
         <strong data-testid="account-current-name">{account?.username ?? 'Offline guest'}</strong>
       </div>
+      {!account && onRetryConnect && (
+        <div className="account-offline-row">
+          <p className="account-sync-copy">Connect to the internet to claim a unique leaderboard name and sync Daily rankings.</p>
+          <button type="button" className="secondary-button" disabled={connecting} onClick={() => void handleRetryConnect()}>
+            {connecting ? 'Connecting...' : 'Retry connection'}
+          </button>
+        </div>
+      )}
       <form className="account-name-form" onSubmit={(e) => void submitName(e)}>
         <label htmlFor="unique-player-name">Choose your unique leaderboard name</label>
         <div className="account-name-row">
@@ -121,31 +169,43 @@ export function AccountDialog({ account, soundControl, onUpdated, onErase, onClo
       </form>
     </div>
 
-    <div className="account-section">
-      <h3>Sync across phones</h3>
-      <p className="account-sync-copy">Link Google or Apple to keep your unique name, Daily ranks, and 1,000 Practice stops on any device.</p>
-      <div className="account-oauth-buttons">
-        <button type="button" className="secondary-button account-oauth-btn" data-testid="signin-google"
-          disabled={authBusy !== null || account?.providers.google}
-          onClick={() => void handleOAuth('google')}>
-          {account?.providers.google ? <><Icon name="check" size={16}/>Linked with Google</> :
-            authBusy === 'google' ? 'Connecting Google...' : 'Continue with Google'}
-        </button>
-        <button type="button" className="secondary-button account-oauth-btn" data-testid="signin-apple"
-          disabled={authBusy !== null || account?.providers.apple}
-          onClick={() => void handleOAuth('apple')}>
-          {account?.providers.apple ? <><Icon name="check" size={16}/>Linked with Apple</> :
-            authBusy === 'apple' ? 'Connecting Apple...' : 'Continue with Apple'}
-        </button>
+    {(showGoogle || showApple) && (
+      <div className="account-section">
+        <h3>Sync across phones</h3>
+        <p className="account-sync-copy">Link an account to keep your unique name, Daily ranks, and 1,000 Practice stops on any device.</p>
+        <div className="account-oauth-buttons">
+          {showGoogle && (
+            <button type="button" className="secondary-button account-oauth-btn" data-testid="signin-google"
+              disabled={authBusy !== null || account?.providers.google}
+              onClick={() => void handleOAuth('google')}>
+              {account?.providers.google ? <><Icon name="check" size={16}/>Linked with Google</> :
+                authBusy === 'google' ? 'Connecting Google...' : 'Continue with Google'}
+            </button>
+          )}
+          {showApple && (
+            <button type="button" className="secondary-button account-oauth-btn" data-testid="signin-apple"
+              disabled={authBusy !== null || account?.providers.apple}
+              onClick={() => void handleOAuth('apple')}>
+              {account?.providers.apple ? <><Icon name="check" size={16}/>Linked with Apple</> :
+                authBusy === 'apple' ? 'Connecting Apple...' : 'Continue with Apple'}
+            </button>
+          )}
+        </div>
       </div>
-    </div>
+    )}
 
     {status && <p className="account-feedback is-ok" role="status">{status}</p>}
     {error && <p className="inline-error" role="alert">{error}</p>}
 
     <div className="account-footer">
-      <button type="button" className="text-button data-management-link" onClick={onErase}>Delete account &amp; data</button>
-      <button type="button" className="secondary-button" onClick={onClose}>Done</button>
+      {!welcomeMode && account ? (
+        <button type="button" className="text-button data-management-link" onClick={onErase}>Delete account &amp; data</button>
+      ) : (
+        <span className="account-hint">You can change your name anytime from Profile.</span>
+      )}
+      <button type="button" className="secondary-button" onClick={onClose}>
+        {welcomeMode ? 'Skip for now' : 'Done'}
+      </button>
     </div>
   </Modal>;
 }
