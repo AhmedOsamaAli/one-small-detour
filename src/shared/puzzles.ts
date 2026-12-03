@@ -3,7 +3,8 @@ import { CHALLENGES } from './challenges.generated.ts';
 import { CAMPAIGN_ADDITIONS } from './campaign.generated.ts';
 import { FRAME_LESSONS } from './frameLessons.ts';
 import { FRAME_CHALLENGES } from './frameChallenges.ts';
-import { generateDailyChallenge, PLACE_TITLES, seedOf } from './generation.ts';
+import { generateDailyChallenge, generateLegacyArchivedExpedition, PLACE_TITLES, seedOf } from './generation.ts';
+import { DAILY_REASONING_START, generateReasoningDaily, hydrateDailyRecord, lookupDailyReasoningRecord, reasoningDailyMinimum } from './dailyEngine.ts';
 import type { AuthoredPuzzle, CatalogEntry, Edition, Puzzle, Swap, Theme } from './types.ts';
 import { dailyLandscapeTheme } from './biomes.ts';
 import { REASONING_AUDIT, REASONING_CAMPAIGN } from './reasoningCampaign.generated.ts';
@@ -141,7 +142,7 @@ function getWidePractice(): readonly AuthoredPuzzle[] {
     widePractice = places.map((place, index) => {
       const id = `wide-practice-v${RULE_VERSION}-${index + 1}`;
       return {
-        ...generateDailyChallenge({
+        ...generateLegacyArchivedExpedition({
           id, title: place.title, minimum: place.minimum, size: 12,
           seed: seedOf(`detour:${id}`), chapter: preservedCount + index + 1,
         }),
@@ -161,7 +162,7 @@ export function getExpeditions(): readonly AuthoredPuzzle[] {
     ];
     expeditions = destinations.map((destination, index) => {
       const id = `expedition-v${RULE_VERSION}-${destination.theme}`;
-      const puzzle = generateDailyChallenge({
+      const puzzle = generateLegacyArchivedExpedition({
         id, title: destination.title, minimum: destination.minimum,
         seed: seedOf(id), chapter: CHALLENGES.length + index + 1,
       });
@@ -255,28 +256,15 @@ export function getPuzzles(revision: 1 | 2 | 3 = 1): readonly AuthoredPuzzle[] {
 
 export const SEASON_START = '2026-11-11';
 export const STARTER_DAILY_START = '2026-11-16';
+export { DAILY_REASONING_START };
 const DAY = 86_400_000;
 
-const DAILY_WEEKLY_BANDS: readonly (readonly number[])[] = [
-  [5, 6, 7, 8],
-  [6, 7, 8, 9],
-  [7, 8, 9, 10],
-  [8, 9, 10, 11],
-  [9, 10, 11, 12, 13],
-  [11, 12, 13, 14, 15],
-  [4, 5, 7, 10, 12, 14],
-];
-
 export function dailyMinimum(dateId: string): number {
+  if (dateId >= DAILY_REASONING_START) return reasoningDailyMinimum(dateId);
   const day = Math.floor((Date.parse(`${dateId}T00:00:00Z`) - Date.parse(`${STARTER_DAILY_START}T00:00:00Z`)) / DAY);
   if (!Number.isInteger(day) || day < 0) throw new Error('The gradual Daily schedule starts on 2026-11-16.');
   if (day === 0) return 3;
-  const choices = day < 7
-    ? [3, 4, 4, 5, 5, 6]
-    : day < 14
-      ? [4, 5, 6, 7, 8, 9]
-      : DAILY_WEEKLY_BANDS[day % DAILY_WEEKLY_BANDS.length];
-  if (!choices?.length) throw new Error('The Daily difficulty schedule has no candidate.');
+  const choices = day < 7 ? [3, 4, 4, 5, 5, 6] : [4, 5, 5, 6, 6];
   const seed = seedOf(`detour:difficulty-v2:${dateId}`);
   const target = choices[seed % choices.length];
   if (target === undefined) throw new Error('The Daily difficulty schedule has no candidate.');
@@ -296,15 +284,24 @@ export function dailyPuzzleForDate(date: Date): AuthoredPuzzle | null {
   if (index < 0) return null;
   const cached = dailyCache.get(id);
   if (cached) return cached;
-  const weekly = [2, 3, 4, 5, 7, 10, 15];
-  const starter = id >= STARTER_DAILY_START;
-  const minimum = starter ? dailyMinimum(id) : index === 0 ? 1 : weekly[(index - 1) % weekly.length] ?? 2;
-  const puzzle = generateDailyChallenge({
-    id: `daily-v${RULE_VERSION}-${id}`,
-    title: PLACE_TITLES[index % PLACE_TITLES.length] ?? 'A different way home',
-    minimum,
-    seed: seedOf(`detour:journey-v${RULE_VERSION}:${id}`), chapter: index + 1,
-  });
+  const title = PLACE_TITLES[index % PLACE_TITLES.length] ?? 'A different way home';
+  let puzzle: AuthoredPuzzle;
+  if (id >= DAILY_REASONING_START) {
+    const record = lookupDailyReasoningRecord(id);
+    puzzle = record
+      ? hydrateDailyRecord(record, id, index + 1, title)
+      : generateReasoningDaily(id, index + 1, title).puzzle;
+  } else {
+    const weekly = [2, 3, 4, 5, 6];
+    const starter = id >= STARTER_DAILY_START;
+    const minimum = starter ? dailyMinimum(id) : index === 0 ? 1 : weekly[(index - 1) % weekly.length] ?? 2;
+    puzzle = generateDailyChallenge({
+      id: `daily-v${RULE_VERSION}-${id}`,
+      title,
+      minimum,
+      seed: seedOf(`detour:journey-v${RULE_VERSION}:${id}`), chapter: index + 1,
+    });
+  }
   puzzle.theme = dailyLandscapeTheme(id, puzzle.theme);
   dailyCache.set(id, puzzle);
   if (dailyCache.size > 48) {

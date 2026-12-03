@@ -1,4 +1,5 @@
-import { applySwap, assertBoard, checkPuzzle, checkRoutes, legalSwaps, locate, rulesFor, validateRepair, walkable } from './rules.ts';
+import { applySwap, assertBoard, checkPuzzle, checkRoutes, legalSwaps, locate, RuleError, rulesFor, validateRepair, walkable } from './rules.ts';
+import { certifyPatchMinimum } from './patchDifficulty.ts';
 import type { Anchor, AuthoredPuzzle, Board, Goal, Puzzle, Swap } from './types.ts';
 
 export function difficultyLabel(minimum: number | undefined, tier?: 1 | 2 | 3 | 4): string {
@@ -74,6 +75,16 @@ export function certifyMinimum(puzzle: AuthoredPuzzle): number {
   assertBoard(puzzle.board);
   const minimum = Math.ceil(pavingLowerBound(puzzle.board, puzzle.goals, puzzle.journey) / puzzle.area);
   validateRepair(puzzle, 'daily', puzzle.witness);
+  if (minimum >= 1 && minimum === puzzle.witness.length) return minimum;
+  if (puzzle.journey && puzzle.journey.length >= 2) {
+    try {
+      return certifyPatchMinimum(puzzle).minimum;
+    } catch (error) {
+      if (error instanceof RuleError && (error.code === 'journey_complexity' || error.code === 'stock_cover_budget')) {
+        throw error;
+      }
+    }
+  }
   if (minimum >= 1 && minimum < puzzle.witness.length && puzzle.frame && puzzle.witness.length <= 3) {
     const swaps = legalSwaps(puzzle.board, puzzle.area, puzzle.frame);
     const rules = rulesFor(puzzle, 'daily');
@@ -97,10 +108,7 @@ export function certifyMinimum(puzzle: AuthoredPuzzle): number {
     }
     return puzzle.witness.length;
   }
-  if (minimum < 1 || minimum !== puzzle.witness.length) {
-    throw new Error(`${puzzle.id}: ${puzzle.witness.length} witness moves do not match the ${minimum}-move lower bound.`);
-  }
-  return minimum;
+  throw new Error(`${puzzle.id}: ${puzzle.witness.length} witness moves do not match the ${minimum}-move lower bound.`);
 }
 
 export function replayPuzzle(puzzle: Puzzle, moves: readonly Swap[]): Board {

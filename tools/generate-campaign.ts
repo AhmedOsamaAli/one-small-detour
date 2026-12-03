@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { CHALLENGES } from '../src/shared/challenges.generated.ts';
-import { generateDailyChallenge, seedOf } from '../src/shared/generation.ts';
+import { generateLegacyArchivedExpedition, seedOf } from '../src/shared/generation.ts';
 import { getExpeditions } from '../src/shared/puzzles.ts';
 import { roadFingerprint, RULE_VERSION } from '../src/shared/rules.ts';
 import type { AuthoredPuzzle } from '../src/shared/types.ts';
@@ -29,7 +29,7 @@ for (let index = 0; index < total - existing.length; index++) {
   const id = `campaign-v${RULE_VERSION}-${String(chapter).padStart(3, '0')}`;
   let accepted = false;
   for (let attempt = 0; attempt < 64; attempt++) {
-    const puzzle = generateDailyChallenge({
+    const puzzle = generateLegacyArchivedExpedition({
       id, title: `${opening} ${landmark}`, minimum, chapter,
       seed: seedOf(`detour:campaign-v${RULE_VERSION}:${chapter}:${attempt}`),
     });

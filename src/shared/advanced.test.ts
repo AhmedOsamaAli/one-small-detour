@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateDailyChallenge } from './generation.ts';
+import { generateReasoningDaily, MAX_DAILY_ROCK_FORCED_RATIO, MAX_DAILY_STONE_RATIO, MIN_DAILY_MOVABLE_COVERAGE } from './dailyEngine.ts';
 import { certifyMinimum } from './difficulty.ts';
+import { reasoningQuality } from './reasoningQuality.ts';
 import { applySwap, checkPuzzle, findRoute, inspectPatch, legalSwaps, MAX_EXCHANGES, patchProblem, planJourney, selectionIssue, validateRepair } from './rules.ts';
 import { JourneyPlayer } from './playback.ts';
 import type { Board } from './types.ts';
@@ -23,19 +25,26 @@ test('fixed boulders cannot be cut or traversed', () => {
     { areas: [2], budget: MAX_EXCHANGES }));
 });
 
-test('advanced maps certify actual minimums through fifteen, including fixed rocks and bridge stock', () => {
-  for (const minimum of [1, 2, 5, 7, 10, 12, 15]) {
+test('daily generators never emit boulder corridors and certify open-landscape minimums', () => {
+  for (const minimum of [1, 2, 4, 5, 6]) {
     for (const seed of [71, 802, 9031]) {
-      const puzzle = generateDailyChallenge({ id: `test-${minimum}-${seed}`, title: 'A checked expedition', minimum, seed, chapter: 1 });
+      const puzzle = generateDailyChallenge({ id: `test-${minimum}-${seed}`, title: 'A checked landscape', minimum, seed, chapter: 1 });
       assert.equal(certifyMinimum(puzzle), minimum);
       assert.equal(puzzle.budget, MAX_EXCHANGES);
       const result = validateRepair(puzzle, 'daily', puzzle.witness);
       assert.equal(checkPuzzle(result.board, puzzle).solved, true);
-      if (minimum > 6) {
-        assert.ok(puzzle.board.join('').includes('x'));
-        assert.match(puzzle.board.join(''), /[hv]/);
-      }
+      const q = reasoningQuality(puzzle);
+      assert.ok(q.stoneRatio <= 0.2, `Expected open landscape, got stoneRatio=${q.stoneRatio}`);
     }
+  }
+  assert.throws(() => generateDailyChallenge({ id: 'legacy-corridor-blocked', title: 'Blocked', minimum: 8, seed: 71, chapter: 1 }), /reasoning daily engine/);
+  for (const dateId of ['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']) {
+    const generated = generateReasoningDaily(dateId, 23, 'Reasoning Daily');
+    assert.equal(certifyMinimum(generated.puzzle), generated.puzzle.minimum);
+    assert.ok(generated.quality.stoneRatio <= MAX_DAILY_STONE_RATIO);
+    assert.ok(generated.quality.rockForcedRatio <= MAX_DAILY_ROCK_FORCED_RATIO);
+    assert.ok(generated.quality.movableCoverage >= MIN_DAILY_MOVABLE_COVERAGE);
+    assert.match(generated.puzzle.board.join(''), /[hv]/);
   }
 });
 

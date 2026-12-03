@@ -18,7 +18,7 @@ A cozy miniature-landscape puzzle game built with React, Three.js, and TypeScrip
 ## Highlights
 
 - **Shared Daily challenge:** A deterministic, date-seeded island resets at `00:00 UTC` for everyone, with Home displaying the countdown in your local timezone.
-- **Real Daily challenge curve:** Solver-certified Daily puzzles span **3 to 15 minimum exchanges** across 7 biomes, regularly featuring Expert and Master boards alongside occasional approachable breathers.
+- **Real Daily challenge curve:** Solver-certified, open-landscape reasoning Daily puzzles span **4 to 7 minimum exchanges** across all 4 patch families (pairs, strips, squares, and Ls) and 7 biomes — with tight road inventory, proved preparation moves, non-greedy planning, and zero boulder-corridor maps.
 - **Fair first-finish ranking:** A signed-in player's first completed Daily result is ranked by fewest exchanges, then server-measured solve time. Replays are unranked and deleting a record never grants a second ranked attempt on the same edition.
 - **1,000-stop Practice campaign:** 50 islands (20 stops each) introducing four patch-frame families — pairs, 3-cell strips, 2×2 squares, and 4-cell L-shapes — all offline solver-certified. Finish an island's stops and earn **40 of 60 stars** to unlock the next island.
 - **Comfort & accessibility:** Switch between 3D miniature and Flat 2D views, Light and Dark modes, bundled nature soundscape, reduced-motion mode, and full keyboard navigation on phone, tablet, and desktop.

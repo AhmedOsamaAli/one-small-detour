@@ -246,29 +246,37 @@ function orientLandscape(puzzle: AuthoredPuzzle, random: () => number): Authored
   return result;
 }
 
-export function generateDailyChallenge(request: ChallengeRequest & { size?: 12 }): AuthoredPuzzle {
+export function generateDailyChallenge(request: ChallengeRequest): AuthoredPuzzle {
+  if (!Number.isInteger(request.minimum) || request.minimum < 1 || request.minimum > 6) {
+    throw new Error('Classic open-landscape daily challenges support minimums from one through six; use the reasoning daily engine for harder puzzles.');
+  }
+  const random = randomSource(request.seed ^ 0x7f4a7c15);
+  const classic = generateChallenge(request);
+  const repaired = replayPuzzle(classic, classic.witness);
+  const journey = checkPuzzle(repaired, classic).journey;
+  if (!journey?.solved) throw new Error('The classic daily has no complete ordered route.');
+  let board = addBridges(repaired, journey.path, random);
+  [...classic.witness].reverse().forEach((move, used) => {
+    board = applySwap(board, move, { areas: [2], budget: MAX_EXCHANGES }, used);
+  });
+  const reserved = new Set(classic.witness.flatMap((move) =>
+    [...patchCells(move.a, move), ...patchCells(move.b, move)].map((cell) => `${cell.row}:${cell.col}`)));
+  board = board.map((line, row) => [...line].map((tile, col) =>
+    !walkable(tile) && !reserved.has(`${row}:${col}`) && !walkable(repaired[row]?.[col]) && random() < 0.13 ? 'x' : tile).join(''));
+  return orientLandscape({ ...classic, board, budget: MAX_EXCHANGES }, random);
+}
+
+// Archived v1 expedition/wide-practice builder retained exclusively so legacy v1
+// archived campaign entries remain replayable under their immutable saved IDs.
+export function generateLegacyArchivedExpedition(request: ChallengeRequest & { size?: 12 }): AuthoredPuzzle {
   if (!Number.isInteger(request.minimum) || request.minimum < 1 || request.minimum > 15) {
-    throw new Error('Daily landscapes support certified minimums from one through fifteen.');
+    throw new Error('Archived expeditions support certified minimums from one through fifteen.');
   }
   if (request.size !== undefined && (request.size !== 12 || request.minimum <= 6)) {
     throw new Error('Wide practice landscapes require size twelve and a certified minimum above six.');
   }
+  if (request.minimum <= 6) return generateDailyChallenge(request);
   const random = randomSource(request.seed ^ 0x7f4a7c15);
-  if (request.minimum <= 6) {
-    const classic = generateChallenge(request);
-    const repaired = replayPuzzle(classic, classic.witness);
-    const journey = checkPuzzle(repaired, classic).journey;
-    if (!journey?.solved) throw new Error('The classic daily has no complete ordered route.');
-    let board = addBridges(repaired, journey.path, random);
-    [...classic.witness].reverse().forEach((move, used) => {
-      board = applySwap(board, move, { areas: [2], budget: MAX_EXCHANGES }, used);
-    });
-    const reserved = new Set(classic.witness.flatMap((move) =>
-      [...patchCells(move.a, move), ...patchCells(move.b, move)].map((cell) => `${cell.row}:${cell.col}`)));
-    board = board.map((line, row) => [...line].map((tile, col) =>
-      !walkable(tile) && !reserved.has(`${row}:${col}`) && !walkable(repaired[row]?.[col]) && random() < 0.13 ? 'x' : tile).join(''));
-    return orientLandscape({ ...classic, board, budget: MAX_EXCHANGES }, random);
-  }
 
   const size = request.size ?? 10;
   const stockStart = size - 3;

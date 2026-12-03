@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHALLENGES } from './challenges.generated.ts';
-import { dailyMinimum, dailyPuzzleForDate, findPuzzle, getCatalog, getExpeditions, getPuzzles, STARTER_DAILY_START } from './puzzles.ts';
+import { DAILY_REASONING_START, dailyMinimum, dailyPuzzleForDate, findPuzzle, getCatalog, getExpeditions, getPuzzles, STARTER_DAILY_START } from './puzzles.ts';
 import { certifyMinimum } from './difficulty.ts';
+import { certifyPatchMinimum, evaluatePatchChallenge } from './patchDifficulty.ts';
+import { MAX_DAILY_ROCK_FORCED_RATIO, MAX_DAILY_STONE_RATIO, MIN_DAILY_MOVABLE_COVERAGE } from './dailyEngine.ts';
+import { reasoningQuality } from './reasoningQuality.ts';
 import { roadFingerprint } from './rules.ts';
 import { isCatalogEntry, isPuzzle } from './validation.ts';
 import { campaignPlaces } from './progression.ts';
@@ -54,30 +57,38 @@ test('the first Practice title stays consistent across catalogs and details with
   }
 });
 
-test('future shared Dailies regularly produce genuinely difficult puzzles without changing the existing frame rules', () => {
-  const start = Date.parse(`${STARTER_DAILY_START}T12:00:00Z`);
+test('reasoning Dailies eliminate boulder corridors and produce unique medium-to-hard puzzles across frames', () => {
+  const starterStart = Date.parse(`${STARTER_DAILY_START}T12:00:00Z`);
+  assert.equal(dailyPuzzleForDate(new Date(starterStart))?.minimum, 3);
+
+  const start = Date.parse(`${DAILY_REASONING_START}T12:00:00Z`);
   const layouts = new Set<string>();
-  for (const offset of [0, 1, 7, 19, 30, 364]) {
+  const frames = new Set<string>();
+  for (const offset of [0, 1, 2, 3, 4, 5, 6, 30, 180, 364, 420]) {
     const date = new Date(start + offset * 86_400_000);
+    const id = date.toISOString().slice(0, 10);
     const puzzle = dailyPuzzleForDate(date);
-    assert.ok(puzzle);
-    assert.equal(puzzle.board.length, dailyMinimum(date.toISOString().slice(0, 10)) <= 4 ? 8 : 10);
-    assert.equal(puzzle.area, 2);
-    assert.equal(puzzle.frame, undefined);
-    assert.equal(certifyMinimum(puzzle), dailyMinimum(date.toISOString().slice(0, 10)));
-    if (offset === 0) assert.equal(puzzle.minimum, 3);
-    assert.deepEqual(dailyPuzzleForDate(new Date(`${date.toISOString().slice(0, 10)}T23:59:59Z`)), puzzle);
+    assert.ok(puzzle, id);
+    assert.equal(isPuzzle(puzzle), true, id);
+    assert.equal(certifyMinimum(puzzle), dailyMinimum(id), id);
+    const cert = certifyPatchMinimum(puzzle);
+    assert.equal(cert.minimum, puzzle.minimum, id);
+    assert.equal(cert.preparationMovesProved, 1, id);
+    const quality = reasoningQuality(puzzle);
+    assert.ok(quality.stoneRatio <= MAX_DAILY_STONE_RATIO, `${id}: stoneRatio=${quality.stoneRatio}`);
+    assert.ok(quality.rockForcedRatio <= MAX_DAILY_ROCK_FORCED_RATIO, `${id}: rockForcedRatio=${quality.rockForcedRatio}`);
+    assert.ok(quality.movableCoverage >= MIN_DAILY_MOVABLE_COVERAGE, `${id}: movableCoverage=${quality.movableCoverage}`);
+    assert.equal(evaluatePatchChallenge(puzzle, true).status, 'accepted', `${id}: must reject trivial greedy optimum`);
+    assert.deepEqual(dailyPuzzleForDate(new Date(`${id}T23:59:59Z`)), puzzle);
     layouts.add(roadFingerprint(puzzle.board));
+    frames.add(puzzle.frame ?? 'pair');
   }
-  assert.equal(layouts.size, 6);
+  assert.equal(layouts.size, 11);
+  assert.deepEqual([...frames].sort(), ['ell', 'pair', 'square', 'strip']);
+
   const year = Array.from({ length: 365 }, (_, offset) => dailyMinimum(new Date(start + offset * 86_400_000).toISOString().slice(0, 10)));
-  assert.ok(year.slice(0, 7).every((minimum) => minimum >= 3 && minimum <= 6));
-  assert.ok(year.slice(7, 14).every((minimum) => minimum >= 4 && minimum <= 9));
-  const mainYear = year.slice(14);
-  assert.ok(mainYear.every((minimum) => minimum >= 4 && minimum <= 15));
-  assert.ok(mainYear.filter((minimum) => minimum >= 8).length > mainYear.length * 0.5, 'Over half of post-ramp Dailies should be hard (>= 8 moves).');
-  assert.ok(mainYear.filter((minimum) => minimum >= 12).length >= 30, 'Master-tier Dailies (>= 12 moves) should appear regularly.');
-  assert.ok(mainYear.some((minimum) => minimum === 15), 'Peak 15-move Master Dailies should be reachable.');
-  assert.ok(mainYear.some((minimum) => minimum <= 5), 'Occasional approachable breather Dailies should still appear.');
-  assert.ok(year.some((minimum, index) => index > 0 && minimum < (year[index - 1] ?? minimum)));
+  assert.ok(year.every((minimum) => minimum >= 4 && minimum <= 7));
+  assert.ok(year.filter((minimum) => minimum >= 5).length > year.length * 0.65, 'Most reasoning Dailies should be 5-7 move medium/hard puzzles.');
+  assert.ok(year.some((minimum) => minimum === 4), 'Medium 4-move Dailies should appear.');
+  assert.ok(year.some((minimum) => minimum === 7), 'Peak 7-move Dailies should appear.');
 });
