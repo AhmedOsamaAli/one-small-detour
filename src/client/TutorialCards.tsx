@@ -17,7 +17,7 @@ const cards = [
   { id: 'starts', title: 'Start here.' },
 ] as const;
 
-function RouteExample({ example }: { example: TutorialRouteExample }) {
+function RouteExample({ example, showTraversed = false }: { example: TutorialRouteExample; showTraversed?: boolean }) {
   const solved = checkPuzzle(example.board, TUTORIAL).solved;
   const top = Math.min(...example.route.map(cell => cell.row));
   const left = Math.min(...example.route.map(cell => cell.col));
@@ -38,8 +38,10 @@ function RouteExample({ example }: { example: TutorialRouteExample }) {
     aria-label={`${solved ? 'Correct' : 'Not allowed'}: ${example.caption}`}>
     <svg className="rule-route-picture" viewBox={`0 0 ${cols * 44 + 8} ${rows * 44 + 8}`} aria-hidden="true">
       {squares.map(({ cell, x, y, tile, visits }) => <g key={`${cell.row}:${cell.col}`}
-        transform={`translate(${x} ${y})`} data-route-visits={visits}>
+        transform={`translate(${x} ${y})`} data-route-visits={visits}
+        className={showTraversed && visits > 0 ? 'rule-route-visited' : undefined}>
         <TileGlyph tile={isAnchor(tile) ? '.' : tile}/>
+        {showTraversed && visits > 0 && <rect className="rule-route-traversed" x="1" y="1" width="38" height="38" rx="6"/>}
       </g>)}
       <polyline className="rule-route-trail" points={points.map(point => `${point.x},${point.y}`).join(' ')}/>
       {points.slice(1).map((point, index) => {
@@ -67,12 +69,12 @@ function RouteExample({ example }: { example: TutorialRouteExample }) {
 function RouteCards({ rule }: { rule: 'order' | 'once' }) {
   return <div className={`rule-route-content rule-route-${rule}`}>
     <p className="rule-route-lead">{rule === 'order' ? 'Example order: A, then B, then C.' :
-      'Never step on the same road square again.'}</p>
+      'Tiles turn grey once walked on — never cross one twice.'}</p>
     <div className="rule-route-comparison">
-      {TUTORIAL_ROUTE_EXAMPLES[rule].map(example => <RouteExample key={example.id} example={example}/>)}
+      {TUTORIAL_ROUTE_EXAMPLES[rule].map(example => <RouteExample key={example.id} example={example} showTraversed={rule === 'once'}/>)}
     </div>
     <p className="rule-card-note">{rule === 'order' ? 'Leave a home in any direction (up, down, left, right) — except back the side you entered, or you would cross the same tile twice.' :
-      'Going back the way you entered crosses that tile twice.'}</p>
+      'Each tile turns grey after the courier walks on it. Going back steps on a grey tile twice.'}</p>
   </div>;
 }
 

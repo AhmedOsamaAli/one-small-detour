@@ -83,13 +83,19 @@ if (existsSync(sourceIcon)) {
   rmSync(join(resDir, 'drawable', 'ic_launcher_background.xml'), { force: true });
 }
 
-// 2. Enforce HTTPS-only network traffic in AndroidManifest.xml.
+// 2. Enforce HTTPS-only network traffic and enable haptic vibration in AndroidManifest.xml.
 if (existsSync(manifestPath)) {
   let manifest = readFileSync(manifestPath, 'utf8');
   if (manifest.includes('android:usesCleartextTraffic=')) {
     manifest = manifest.replace(/android:usesCleartextTraffic="(?:true|false)"/g, 'android:usesCleartextTraffic="false"');
   } else {
     manifest = manifest.replace(/<application\b/, '<application\n        android:usesCleartextTraffic="false"');
+  }
+  if (!manifest.includes('android.permission.VIBRATE')) {
+    manifest = manifest.replace(
+      /<application\b/,
+      '<uses-permission android:name="android.permission.VIBRATE" />\n\n    <application',
+    );
   }
   writeFileSync(manifestPath, manifest, 'utf8');
 }

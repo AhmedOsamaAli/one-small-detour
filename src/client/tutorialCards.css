@@ -23,6 +23,8 @@
 .rule-blocked .rule-route-trail { stroke: var(--error); }
 .rule-route-home-plaque { fill: #fff7de; stroke: #766954; }
 .rule-route-home-label { fill: #244d3b; font-size: 15px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }
+.rule-route-visited > .tile-guide-glyph { filter: grayscale(1) brightness(.84); }
+.rule-route-traversed { fill: #77808752; stroke: #636b7375; stroke-width: 1.4; }
 .rule-route-repeat { fill: none; stroke: var(--error); stroke-width: 3; }
 .rule-route-repeat-badge { fill: var(--error); stroke: var(--surface); stroke-width: 1.5; }
 .rule-route-repeat-label { fill: var(--surface); font-size: 12px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }

@@ -99,6 +99,11 @@ export class IslandAudio {
     this.note(9, 0.025, 0.4, 0.08);
   }
 
+  reject(): void {
+    this.note(-5, 0.045, 0.14);
+    this.note(-7, 0.035, 0.18, 0.065);
+  }
+
   destination(count: number): void {
     this.note(12, 0.04, 0.65);
     this.note(16, 0.03, 0.75, 0.10);

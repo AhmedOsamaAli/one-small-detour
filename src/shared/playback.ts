@@ -26,6 +26,7 @@ export interface PlaybackFrame {
   walking: boolean;
   arrivals: JourneyStop[];
   finished: boolean;
+  traversed: readonly Cell[];
 }
 
 export class JourneyPlayer {
@@ -67,9 +68,11 @@ export class JourneyPlayer {
     let position = this.plan.path[0];
     let facing: Cell = { row: 0, col: 0 };
     let walking = false;
+    let traversedCount = 0;
     if (!position) throw new Error('The traveler has no starting square.');
     if (this.reduced) {
       position = this.plan.path.at(-1) ?? position;
+      traversedCount = this.plan.path.length;
     } else {
       let priorIndex = 0;
       let startsAt = 0;
@@ -77,6 +80,7 @@ export class JourneyPlayer {
         if (this.elapsed >= arrival.at) {
           position = this.plan.path[arrival.stop.pathIndex] ?? position;
           priorIndex = arrival.stop.pathIndex;
+          traversedCount = priorIndex + 1;
           startsAt = arrival.at + ARRIVAL_PAUSE_MS;
           if (this.elapsed < startsAt) break;
           continue;
@@ -93,9 +97,17 @@ export class JourneyPlayer {
         };
         facing = { row: to.row - from.row, col: to.col - from.col };
         walking = progress > 0;
+        if (progress > 0) traversedCount = index + 1;
         break;
       }
     }
-    return { position, facing, walking, arrivals, finished: this.elapsed >= this.duration };
+    return {
+      position,
+      facing,
+      walking,
+      arrivals,
+      finished: this.elapsed >= this.duration,
+      traversed: traversedCount > 0 ? this.plan.path.slice(0, traversedCount) : [],
+    };
   }
 }

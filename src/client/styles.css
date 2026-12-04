@@ -109,8 +109,9 @@ button { transition: background .18s, border-color .18s, color .18s, transform .
 .flat-patch-frame { position: absolute; inset: -1px; z-index: 5; pointer-events: none; border: 3px solid currentColor; border-radius: 8px; color: #ad651b; background: color-mix(in srgb, currentColor 14%, transparent); box-shadow: 0 0 0 2px #fffdf1, inset 0 0 0 1px #fffdf1; }
 .flat-patch-frame.patch-2 { color: #286797; }
 .flat-patch-frame.preview { z-index: 4; border-style: dashed; background: color-mix(in srgb, currentColor 7%, transparent); }
-.flat-patch-frame.invalid { color: #b33f35; background: #b33f3512; }
+.flat-patch-frame.invalid { z-index: 6; color: #c93328; border-style: solid; background: color-mix(in srgb, #c93328 24%, transparent); }
 .flat-patch-frame.shaped-frame { border: 0; background: none; box-shadow: none; }
+.flat-patch-frame.shaped-frame.invalid { color: #c93328; }
 .shaped-frame-outline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .shaped-frame.preview .shaped-frame-outline > path:last-child { stroke-dasharray: 6 4; }
 .flat-frame-badge { position: absolute; top: -8px; left: -8px; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid currentColor; border-radius: 50%; color: inherit; background: #fffdf1; font-size: 12px; font-weight: 700; line-height: 1; box-shadow: 0 1px 3px #34412b24; }
@@ -730,8 +731,8 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; overscroll-be
 .flat-bridge { position: absolute; inset: 28% 0; border-top: 2px solid #997a4f; border-bottom: 2px solid #997a4f; background: repeating-linear-gradient(90deg, #dec493 0 5px, #b79865 5px 6px); }
 .flat-bridge > svg { position: absolute; inset: 0; width: 100%; height: 100%; color: #5b573f; }
 .bridge-v { transform: rotate(90deg); }
-.cell-rejection { position: absolute; inset: 0; z-index: 6; box-shadow: inset 0 0 0 2px #a83e2f; outline: 1px solid #fffdf1; outline-offset: -3px; pointer-events: none; }
-.cell-warning { position: absolute; top: 1px; right: 1px; z-index: 6; display: flex; padding: 1px; background: #fff9e9; color: #a83e2f; border-radius: 3px; pointer-events: none; }
+.cell-rejection { position: absolute; inset: 0; z-index: 6; border-radius: inherit; background: color-mix(in srgb, #c93328 24%, transparent); box-shadow: inset 0 0 0 2.5px #c93328; outline: 1px solid #fffdf1; outline-offset: -3px; pointer-events: none; }
+.cell-warning { position: absolute; top: 1px; right: 1px; z-index: 6; display: flex; padding: 1px; background: #fff9e9; color: #b33025; border-radius: 3px; pointer-events: none; }
 .viewport-fit .result-card { position: absolute; z-index: 20; left: 0; right: 0; bottom: 42px; transform: none; width: min(560px, calc(100% - 24px)); margin: 0 auto; padding: 16px; gap: 12px; background: linear-gradient(140deg, #fffdf0, #f0f5e4); border-color: #b5c9a4; box-shadow: 0 12px 40px #2c44372a; }
 .viewport-fit .result-card.perfect-result { background: linear-gradient(140deg, #fff9e8, #f5edcc); border-color: #cfb878; }
 .completion-seal { width: 64px; height: 64px; flex-shrink: 0; filter: drop-shadow(0 3px 2px #6e75451a); }

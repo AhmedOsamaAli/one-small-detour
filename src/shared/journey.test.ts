@@ -77,23 +77,34 @@ const route: JourneyPlan = {
   solved: true,
 };
 
-test('B and C celebrations emit once, at arrival; full completion waits at the final stop', () => {
+test('B and C celebrations emit once, at arrival; full completion waits at the final stop and tracks traversed tiles step-by-step', () => {
   const player = new JourneyPlayer(route);
-  assert.deepEqual(player.advance(WALK_STEP_MS * 2 - 1).arrivals, []);
+  const start = player.advance(0);
+  assert.deepEqual(start.traversed, []);
+  const stepping = player.advance(1);
+  assert.deepEqual(stepping.traversed, route.path.slice(0, 1));
+  const mid = player.advance(WALK_STEP_MS * 2 - 2);
+  assert.deepEqual(mid.arrivals, []);
+  assert.deepEqual(mid.traversed, route.path.slice(0, 2));
   const atB = player.advance(1);
   assert.deepEqual(atB.position, { row: 0, col: 2 });
   assert.deepEqual(atB.arrivals.map((stop) => stop.anchor), ['B']);
+  assert.deepEqual(atB.traversed, route.path.slice(0, 3));
   assert.equal(atB.finished, false);
   assert.equal(atB.walking, false);
   const resting = player.advance(ARRIVAL_PAUSE_MS - 1);
   assert.deepEqual(resting.position, atB.position);
   assert.deepEqual(resting.arrivals, []);
+  assert.deepEqual(resting.traversed, route.path.slice(0, 3));
   assert.deepEqual(player.advance(WALK_STEP_MS * 2).arrivals, []);
   const atC = player.advance(1);
   assert.deepEqual(atC.arrivals.map((stop) => stop.anchor), ['C']);
   assert.deepEqual(atC.position, { row: 2, col: 2 });
+  assert.deepEqual(atC.traversed, route.path);
   assert.equal(atC.finished, false);
-  assert.equal(player.advance(ARRIVAL_PAUSE_MS).finished, true);
+  const done = player.advance(ARRIVAL_PAUSE_MS);
+  assert.equal(done.finished, true);
+  assert.deepEqual(done.traversed, route.path);
   assert.deepEqual(player.advance(10_000).arrivals, []);
 });
 
@@ -111,6 +122,7 @@ test('reduced motion still emits every arrival in order without continuous walki
   const player = new JourneyPlayer(route, true);
   const frame = player.advance(0);
   assert.deepEqual(frame.arrivals.map((stop) => stop.anchor), ['B', 'C']);
+  assert.deepEqual(frame.traversed, route.path);
   assert.equal(frame.finished, true);
   assert.equal(frame.walking, false);
   assert.deepEqual(frame.position, { row: 2, col: 2 });

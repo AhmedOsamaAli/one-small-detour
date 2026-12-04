@@ -74,6 +74,15 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : 'Something unexpected happened. Please try again.';
 }
 
+function vibrateReject(reduced: boolean): void {
+  if (reduced || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+  try {
+    if (!navigator.vibrate([35, 25, 35])) navigator.vibrate(45);
+  } catch (error) {
+    console.debug('Haptic vibration unavailable:', error);
+  }
+}
+
 function defaultShape(puzzle: Puzzle): Shape {
   const shapes = shapesFor(puzzle.area, puzzle.board.length, puzzle.frame);
   const shape = shapes.find((item) => item.rows === item.cols) ?? shapes[0];
@@ -709,7 +718,8 @@ export default function App() {
       setGuideProbesDone((completed) => [...completed, guideProbe.id]);
       setGuideFeedback(guideProbe);
       setInvalidPick((current) => current + 1);
-      if (!reducedMotion) navigator.vibrate?.(35);
+      audio.current?.reject();
+      vibrateReject(reducedMotion);
       setFirst(null);
       setHover(null);
       setSelectionFeedback(null);
@@ -728,7 +738,8 @@ export default function App() {
       setHover(cell);
       setSelectionFeedback(issue);
       setInvalidPick((current) => current + 1);
-      if (!reducedMotion) navigator.vibrate?.(35);
+      audio.current?.reject();
+      vibrateReject(reducedMotion);
       return;
     }
     setSelectionFeedback(null);
@@ -1395,12 +1406,12 @@ export default function App() {
       <div className="dialog-welcome">
         <LandscapeIllustration theme={run?.puzzle.theme ?? 'meadow'}/>
         <p className="dialog-intro"><strong>The whole road comes first.</strong> Connect A, then B, then C, in the shown order.
-          From a home, you can move in any direction (up, down, left, right) except back the side you entered from — going back would cross the same tile twice. The traveler waits at A until the complete trail is ready.</p>
+          From a home, you can move in any direction (up, down, left, right) except back the side you entered from — each tile turns grey once walked on and cannot be crossed twice. The traveler waits at A until the complete trail is ready.</p>
       </div>
       <div className="guide-steps">
         {[['Choose a frame', 'Each island uses one frame family. Later Practice teaches three-square strips, four-square gardens and L patches. Choose its pictured orientation; terrain never rotates.'],
           ['Tap two places', 'Wide patches start at the left tile; tall patches at the top tile. Square and L patches start at the top-left. Changed your mind? Click or tap anywhere on patch 1 again (or × / Cancel) to uncheck it. A valid second patch swaps immediately.'],
-          ['Finish the road', 'Keep one continuous trail through every home, in order. No diagonals, skipped homes or revisiting a square. Then the traveler walks and celebrates.']].map(([title, text], index) =>
+          ['Finish the road', 'Keep one continuous trail through every home, in order. Tiles turn grey as the courier walks over them, so no square can be visited twice (no diagonals or skipped homes). Then the traveler celebrates.']].map(([title, text], index) =>
           <div className="guide-step" key={title}><GuideIllustration step={index + 1}/><span className="guide-step-number">0{index + 1}</span><h3>{title}</h3><p>{text}</p></div>)}
       </div>
       <TileGuide/>

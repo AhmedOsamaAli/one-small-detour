@@ -99,10 +99,10 @@ export const TUTORIAL_LESSONS: readonly TutorialLesson[] = [
     repairs: [
       { first: 'Tap the orange patch.', second: 'Tap the blue patch.', detail: 'Changed your mind? Click or tap patch 1 again (or × / Cancel) to uncheck it.' },
       { first: 'Pick the next road patch.', second: 'Swap road and water.', detail: 'Water moves to the other patch. Grass and water are not walkable.' },
-      { first: 'Find the last little road.', second: 'Connect every home.', detail: 'A, then B, then C. Leave a home in any direction except back the way you entered.' },
+      { first: 'Find the last little road.', second: 'Connect every home.', detail: 'A, then B, then C. Each tile turns grey once crossed — never step on the same tile twice.' },
     ],
     probes: [],
-    takeaway: 'The whole road comes first. Then the courier visits every home in order.',
+    takeaway: 'The whole road comes first. As the courier walks from home to home, each crossed tile turns grey — no square can be visited twice.',
   },
   {
     name: 'Homes and rocks',

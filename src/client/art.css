@@ -880,15 +880,48 @@
 .flat-frame-badge { background: #fff7de; }
 .viewport-fit .selection-warning { color: var(--error); background: var(--danger-bg); border-color: var(--error); }
 .app-shell:not(.reduce-motion) :is(.flat-patch-frame.invalid,.cell-rejection)[data-invalid-pick] {
-  animation: invalid-selection .32s linear forwards;
+  animation: invalid-selection .42s linear forwards;
 }
 @keyframes invalid-selection {
   0% { transform: translateX(0); visibility: visible; }
-  20% { transform: translateX(-3px); }
-  40% { transform: translateX(3px); }
-  60% { transform: translateX(-2px); }
-  80% { transform: translateX(2px); }
+  18% { transform: translateX(-4px); }
+  36% { transform: translateX(4px); }
+  54% { transform: translateX(-3px); }
+  72% { transform: translateX(3px); }
+  88% { transform: translateX(-1px); }
   100% { transform: translateX(0); visibility: hidden; }
+}
+:where(:root[data-appearance="dark"]) .flat-patch-frame.invalid {
+  color: #f05d52;
+  background: color-mix(in srgb, #f05d52 28%, transparent);
+}
+:where(:root[data-appearance="dark"]) .cell-rejection {
+  background: color-mix(in srgb, #f05d52 28%, transparent);
+  box-shadow: inset 0 0 0 2.5px #f05d52;
+}
+.flat-cell.tile-traversed::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background: #6c747b4a;
+  box-shadow: inset 0 0 0 1.5px #57606866;
+  pointer-events: none;
+}
+.flat-cell.tile-traversed :is(.flat-stone, .flat-road-link, .flat-bridge) {
+  filter: grayscale(1) brightness(.78) contrast(.96);
+  transition: filter .22s ease-out;
+}
+.reduce-motion .flat-cell.tile-traversed :is(.flat-stone, .flat-road-link, .flat-bridge) {
+  transition: none;
+}
+:where(:root[data-appearance="dark"]) .flat-cell.tile-traversed::after {
+  background: #8a949e40;
+  box-shadow: inset 0 0 0 1.5px #9aa4ae66;
+}
+:where(:root[data-appearance="dark"]) .flat-cell.tile-traversed :is(.flat-stone, .flat-road-link, .flat-bridge) {
+  filter: grayscale(1) brightness(.66) contrast(.96);
 }
 
 .dialog {

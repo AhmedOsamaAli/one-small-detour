@@ -138,6 +138,8 @@ export function BoardView(props: BoardProps) {
   const [startMarkers, setStartMarkers] = useState<StartMarker[]>([]);
   const [cancelChip, setCancelChip] = useState<{ x: number; y: number; size: number } | null>(null);
   const [blockedLink, setBlockedLink] = useState<BlockedLink | null>(null);
+  const [traversedCells, setTraversedCells] = useState<readonly Cell[]>([]);
+  const traversedCountRef = useRef(0);
   const size = props.board.length;
   const arrowPath = frameArrowPath(props.shape, props.flat ? FLAT_AXES : props.axes);
   const courierHome = props.celebration?.complete ? props.celebration.anchors.at(-1) ?? null : null;
@@ -362,6 +364,16 @@ export function BoardView(props: BoardProps) {
     if (props.flat) props.onProjection(FLAT_AXES);
   }, [props.flat, props.onProjection]);
   useEffect(() => {
+    if (props.routes.length === 0) {
+      traversedCountRef.current = 0;
+      setTraversedCells([]);
+      island.current?.setTraversed([]);
+    }
+  }, [props.routes.length, props.puzzleId]);
+  useEffect(() => {
+    island.current?.setTraversed(traversedCells);
+  }, [traversedCells, props.flat, worldReady]);
+  useEffect(() => {
     const playback = props.playback;
     if (!playback) {
       player.current = null;
@@ -382,6 +394,9 @@ export function BoardView(props: BoardProps) {
     if (!props.flat && !worldReady) return;
     if (!player.current || player.current.revision !== playback.revision || player.current.reduced !== props.reduced) {
       player.current = { revision: playback.revision, reduced: props.reduced, animation: new JourneyPlayer(playback.plan, props.reduced) };
+      traversedCountRef.current = 0;
+      setTraversedCells([]);
+      island.current?.setTraversed([]);
       flatPosition.current = null;
       positionFlatTraveler(flatTraveler.current, null, flatTravelerMetrics.current);
       stage.current?.setAttribute('data-traveler-stop', playback.plan.stops[0]?.anchor ?? '');
@@ -398,6 +413,11 @@ export function BoardView(props: BoardProps) {
       if (!document.hidden) {
         const frame = animation.advance(elapsed);
         callbacks.current.onMoving(frame.walking);
+        if (frame.traversed.length !== traversedCountRef.current) {
+          traversedCountRef.current = frame.traversed.length;
+          setTraversedCells(frame.traversed);
+          island.current?.setTraversed(frame.traversed);
+        }
         island.current?.moveTraveler(frame);
         flatPosition.current = frame.position;
         positionFlatTraveler(flatTraveler.current, frame.position, flatTravelerMetrics.current);
@@ -436,25 +456,37 @@ export function BoardView(props: BoardProps) {
   const second = selectedCells(props.second);
   const guided = selectedCells(props.guide ? props.hover : null);
   const blocked = new Set(props.blockedCells.map((cell) => `${cell.row},${cell.col}`));
+  const traversed = useMemo(() => new Set(traversedCells.map((cell) => `${cell.row},${cell.col}`)), [traversedCells]);
   const preview = props.hover && !(props.first && props.first.row === props.hover.row && props.first.col === props.hover.col)
     ? props.hover : null;
-  const frameContents = (shape: Shape, number: string | number): ReactNode => <>
-    {shape.kind === 'ell' && <svg className="shaped-frame-outline" viewBox={`0 0 ${shape.cols} ${shape.rows}`} preserveAspectRatio="none">
+  const frameContents = (shape: Shape, number: string | number, clippedCells?: { row: number; col: number }[], spanCols = shape.cols, spanRows = shape.rows): ReactNode => <>
+    {shape.kind === 'ell' && (clippedCells ? <svg className="shaped-frame-outline" viewBox={`0 0 ${spanCols} ${spanRows}`} preserveAspectRatio="none">
+      {clippedCells.map((part, index) => <rect key={index} x={part.col + 0.03} y={part.row + 0.03} width={0.94} height={0.94} rx={0.1}
+        fill="currentColor" fillOpacity=".24" stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke"/>)}
+    </svg> : <svg className="shaped-frame-outline" viewBox={`0 0 ${shape.cols} ${shape.rows}`} preserveAspectRatio="none">
       <path d={`${patchOutline(shape).map((cell, index) => `${index ? 'L' : 'M'}${cell.col} ${cell.row}`).join('')}Z`}
-        fill="currentColor" fillOpacity=".08" stroke="#fffdf1" strokeWidth="7" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+        fill="currentColor" fillOpacity=".14" stroke="#fffdf1" strokeWidth="7" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
       <path d={`${patchOutline(shape).map((cell, index) => `${index ? 'L' : 'M'}${cell.col} ${cell.row}`).join('')}Z`}
         fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
-    </svg>}
+    </svg>)}
     <span className="flat-frame-badge">{number}</span>
   </>;
-  const flatFrame = (cell: Cell, number: 1 | 2, preview: boolean, invalid = false): ReactNode =>
-    <div key={invalid ? `${number}:${props.invalidPick}` : number} className={`flat-patch-frame patch-${number} ${props.shape.kind === 'ell' ? 'shaped-frame' : ''} ${preview ? 'preview' : 'selected'} ${invalid ? 'invalid' : ''}`}
+  const flatFrame = (cell: Cell, number: 1 | 2, preview: boolean, invalid = false): ReactNode => {
+    const spanCols = Math.max(1, Math.min(props.shape.cols, size - cell.col));
+    const spanRows = Math.max(1, Math.min(props.shape.rows, size - cell.row));
+    const clipped = props.shape.kind === 'ell' && (spanCols < props.shape.cols || spanRows < props.shape.rows)
+      ? patchCells(cell, props.shape)
+        .filter((part) => part.row >= 0 && part.col >= 0 && part.row < size && part.col < size)
+        .map((part) => ({ row: part.row - cell.row, col: part.col - cell.col }))
+      : undefined;
+    return <div key={invalid ? `${number}:${props.invalidPick}` : number} className={`flat-patch-frame patch-${number} ${props.shape.kind === 'ell' ? 'shaped-frame' : ''} ${preview ? 'preview' : 'selected'} ${invalid ? 'invalid' : ''}`}
       data-testid={`flat-frame-${number}`} data-preview={preview} data-invalid={invalid} aria-hidden="true"
       data-invalid-pick={invalid ? props.invalidPick ?? undefined : undefined}
-      style={{ gridColumn: `${cell.col + 1} / span ${Math.min(props.shape.cols, size - cell.col)}`,
-        gridRow: `${cell.row + 1} / span ${Math.min(props.shape.rows, size - cell.row)}` }}>
-      {frameContents(props.shape, invalid ? '!' : number)}
+      style={{ gridColumn: `${cell.col + 1} / span ${spanCols}`,
+        gridRow: `${cell.row + 1} / span ${spanRows}` }}>
+      {frameContents(props.shape, invalid ? '!' : number, clipped, spanCols, spanRows)}
     </div>;
+  };
 
   return <div ref={stage} className={`world-stage theme-${props.theme} ${props.flat ? 'is-flat' : ''} ${size > 6 ? 'large-world' : ''} ${props.locked ? 'input-locked' : ''} ${props.postcard ? 'postcard-preview' : ''}`} data-testid="world-stage"
     style={worldCssVariables(props.theme, props.dark, crafted)}
@@ -503,8 +535,8 @@ export function BoardView(props: BoardProps) {
         const key = `${cell.row},${cell.col}`;
         const name = isAnchor(tile) ? `Pinned landmark ${tile}` : tile === 'o' ? 'Paving' : tile === '~' ? 'Water' :
           tile === 'x' ? 'Fixed boulder' : tile === 'h' ? 'Bridge, east and west only' : tile === 'v' ? 'Bridge, north and south only' : 'Grass';
-        return <button key={key} className={`flat-cell terrain-${tile === '.' ? 'grass' : tile === '~' ? 'water' : tile === 'x' ? 'rock' : tile === 'h' || tile === 'v' ? 'bridge' : 'path'} ${first.has(key) ? 'cut-one' : ''} ${second.has(key) ? 'cut-two' : ''} ${guided.has(key) ? 'guided-cell' : ''} ${blocked.has(key) ? 'blocked-cell' : ''}`}
-          data-row={cell.row} data-col={cell.col} data-tile={tile} data-scenery-origin={origin} data-blocked={blocked.has(key)} disabled={props.locked} style={waterStyle}
+        return <button key={key} className={`flat-cell terrain-${tile === '.' ? 'grass' : tile === '~' ? 'water' : tile === 'x' ? 'rock' : tile === 'h' || tile === 'v' ? 'bridge' : 'path'} ${first.has(key) ? 'cut-one' : ''} ${second.has(key) ? 'cut-two' : ''} ${guided.has(key) ? 'guided-cell' : ''} ${blocked.has(key) ? 'blocked-cell' : ''} ${traversed.has(key) ? 'tile-traversed' : ''}`}
+          data-row={cell.row} data-col={cell.col} data-tile={tile} data-scenery-origin={origin} data-blocked={blocked.has(key)} data-traversed={traversed.has(key) ? 'true' : undefined} disabled={props.locked} style={waterStyle}
           aria-label={`Row ${cell.row + 1}, column ${cell.col + 1}: ${name}${first.has(key) ? ', part of selected patch 1' : second.has(key) ? ', part of selected patch 2' : ''}`}
           aria-disabled={props.busy}
           onClick={() => { if (!props.busy) props.onCell(cell); }}

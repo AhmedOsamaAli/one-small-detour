@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applySwap, assertBoard, boardFingerprint, checkRoutes, legalSwaps, RULE_VERSION, RuleError, validateRepair } from './rules.ts';
+import { applySwap, assertBoard, boardFingerprint, checkRoutes, inspectPatch, legalSwaps, RULE_VERSION, RuleError, selectionIssue, validateRepair } from './rules.ts';
 import { AUTHORED, editionById, editionForDate, getPuzzles, getSeasonPuzzles } from './puzzles.ts';
 import { TUTORIAL, TUTORIAL_MOVES } from './tutorial.ts';
 import type { Board, Swap } from './types.ts';
@@ -110,4 +110,37 @@ test('editions change on UTC midnight, omit witnesses, and continue after the ol
   assert.equal(editionForDate(new Date('2026-12-23T12:00:00Z'))?.puzzle.id, `daily-v${RULE_VERSION}-2026-12-23`);
   assert.equal(editionById('2026-02-31'), null);
   assert.equal(editionById('not-a-date'), null);
+});
+
+test('out-of-bounds edge taps return all in-bounds attempted cells for 2-tile, 3-tile strip, 2x2 square, and L shapes', () => {
+  const board: Board = Array.from({ length: 6 }, () => '......');
+  // 2-tile wide at right edge
+  const pairEdge = inspectPatch(board, { row: 2, col: 5 }, { rows: 1, cols: 2 });
+  assert.equal(pairEdge?.code, 'bounds');
+  assert.deepEqual(pairEdge?.cells, [{ row: 2, col: 5 }]);
+
+  // 3-tile wide strip with only 2 tiles remaining from right edge
+  const stripTwoFromEdge = selectionIssue(board, { row: 1, col: 4 }, { rows: 1, cols: 3 }, null);
+  assert.equal(stripTwoFromEdge?.code, 'bounds');
+  assert.deepEqual(stripTwoFromEdge?.cells, [{ row: 1, col: 4 }, { row: 1, col: 5 }]);
+
+  // 3-tile tall strip with only 2 tiles remaining from bottom edge
+  const tallStripEdge = inspectPatch(board, { row: 4, col: 3 }, { rows: 3, cols: 1 });
+  assert.equal(tallStripEdge?.code, 'bounds');
+  assert.deepEqual(tallStripEdge?.cells, [{ row: 4, col: 3 }, { row: 5, col: 3 }]);
+
+  // 2x2 square at bottom edge
+  const squareEdge = inspectPatch(board, { row: 5, col: 2 }, { rows: 2, cols: 2 });
+  assert.equal(squareEdge?.code, 'bounds');
+  assert.deepEqual(squareEdge?.cells, [{ row: 5, col: 2 }, { row: 5, col: 3 }]);
+
+  // 3x2 L shape at bottom-right edge (only in-bounds cells of L are returned)
+  const ellEdge = inspectPatch(board, { row: 4, col: 5 }, { rows: 3, cols: 2, kind: 'ell' });
+  assert.equal(ellEdge?.code, 'bounds');
+  assert.deepEqual(ellEdge?.cells, [{ row: 4, col: 5 }, { row: 5, col: 5 }]);
+
+  // Off-board negative start returns empty cells
+  const negative = inspectPatch(board, { row: -1, col: 0 }, { rows: 2, cols: 1 });
+  assert.equal(negative?.code, 'bounds');
+  assert.deepEqual(negative?.cells, []);
 });

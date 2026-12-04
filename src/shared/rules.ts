@@ -112,7 +112,10 @@ export function inspectPatch(board: Board, start: Cell, shape: Shape): PatchIssu
   }
   if (shape.rows < 1 || shape.cols < 1 || start.row < 0 || start.col < 0 ||
       start.row + shape.rows > size || start.col + shape.cols > size) {
-    return { code: 'bounds', message: 'Keep the whole patch on the island.', cells: [] };
+    const cells = shape.rows >= 1 && shape.cols >= 1 && start.row >= 0 && start.col >= 0 && start.row < size && start.col < size
+      ? patchCells(start, shape).filter((cell) => cell.row >= 0 && cell.col >= 0 && cell.row < size && cell.col < size)
+      : [];
+    return { code: 'bounds', message: 'Keep the whole patch on the island.', cells };
   }
   const cells = patchCells(start, shape);
   const homes = cells.filter((cell) => isAnchor(tileAt(board, cell)));

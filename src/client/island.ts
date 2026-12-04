@@ -42,6 +42,7 @@ interface TileObject {
   links: { mesh: THREE.Mesh; row: number; col: number }[];
   bounds: THREE.Box3;
   batchParts: BatchedPart[];
+  traversable: { mesh: THREE.Mesh; kind: 'road' | 'bridge' | 'cap' }[];
   sprout: THREE.Mesh | null;
   banks: { mesh: THREE.Mesh; row: number; col: number }[];
 }
@@ -258,6 +259,9 @@ export class LivingIsland {
   private batchMatrix = new THREE.Matrix4();
   private instanceMatrix = new THREE.Matrix4();
   private batchColor = new THREE.Color();
+  private traversedTintColor = new THREE.Color();
+  private traversedIndices = new Set<number>();
+  private unbatchedTraversedMaterials = new Map<THREE.Mesh, { base: THREE.MeshStandardMaterial; tinted: THREE.MeshStandardMaterial }>();
   private soilGeometry = this.track(roundedPrism(0.985, 0.985, 0.23, 0.07));
   private waterBedGeometry = this.track(roundedPrism(0.985, 0.985, 0.135, 0.07));
   private waterDepthGeometry = this.track(roundedPrism(0.99, 0.99, 0.06, 0.025));
@@ -1056,8 +1060,12 @@ export class LivingIsland {
         const soil = this.mesh(earth, this.terrainMaterial('soil', this.postcard && !hasWater(tile)), new THREE.Vector3(0, -0.015, 0), group);
         soil.receiveShadow = true;
         const grassColor = GRASS_COLORS[Math.floor(random() * GRASS_COLORS.length)] ?? 'grass';
-        if (!hasWater(tile)) this.mesh(this.craftedTerrain?.cap ?? this.topGeometry,
-          this.terrainMaterial(grassColor, this.craftWorld !== null), new THREE.Vector3(0, 0.22, 0), group);
+        const traversable: TileObject['traversable'] = [];
+        if (!hasWater(tile)) {
+          const cap = this.mesh(this.craftedTerrain?.cap ?? this.topGeometry,
+            this.terrainMaterial(grassColor, this.craftWorld !== null), new THREE.Vector3(0, 0.22, 0), group);
+          if (walkable(tile)) traversable.push({ mesh: cap, kind: 'cap' });
+        }
         let water: THREE.ShaderMaterial | null = null;
         let sprout: THREE.Mesh | null = null;
         const links: TileObject['links'] = [];
@@ -1086,8 +1094,10 @@ export class LivingIsland {
             if (this.craftedTerrain) {
               const crossing = this.mesh(this.craftedTerrain.bridge, this.terrainMaterial('woodLight', true), new THREE.Vector3(0, .29, 0), bridge);
               crossing.name = 'sculpted-bridge';
+              traversable.push({ mesh: crossing, kind: 'bridge' });
             } else {
-            this.mesh(this.bridgeDeck, this.terrainMaterial('woodShade'), new THREE.Vector3(0, 0.27, 0), bridge);
+            const deck = this.mesh(this.bridgeDeck, this.terrainMaterial('woodShade'), new THREE.Vector3(0, 0.27, 0), bridge);
+            traversable.push({ mesh: deck, kind: 'bridge' });
             const planks = new THREE.InstancedMesh(this.bridgePlank, this.terrainMaterial('woodLight'), 8);
             const matrix = new THREE.Matrix4();
             for (let index = 0; index < 8; index++) {
@@ -1099,11 +1109,12 @@ export class LivingIsland {
             planks.receiveShadow = true;
             planks.layers.enable(INPUT_LAYER);
             bridge.add(planks);
-            this.mesh(this.bridgeRail, this.terrainMaterial('wood'), new THREE.Vector3(0, 0.57, -0.23), bridge);
-            this.mesh(this.bridgeRail, this.terrainMaterial('wood'), new THREE.Vector3(0, 0.57, 0.23), bridge);
+            traversable.push({ mesh: planks, kind: 'bridge' });
+            traversable.push({ mesh: this.mesh(this.bridgeRail, this.terrainMaterial('wood'), new THREE.Vector3(0, 0.57, -0.23), bridge), kind: 'bridge' });
+            traversable.push({ mesh: this.mesh(this.bridgeRail, this.terrainMaterial('wood'), new THREE.Vector3(0, 0.57, 0.23), bridge), kind: 'bridge' });
             for (const x of [-0.39, 0.39]) {
               this.mesh(this.bridgePier, this.terrainMaterial('rock'), new THREE.Vector3(x, 0.22, 0), bridge);
-              for (const z of [-0.23, 0.23]) this.mesh(this.bridgePost, this.terrainMaterial('woodShade'), new THREE.Vector3(x, 0.455, z), bridge);
+              for (const z of [-0.23, 0.23]) traversable.push({ mesh: this.mesh(this.bridgePost, this.terrainMaterial('woodShade'), new THREE.Vector3(x, 0.455, z), bridge), kind: 'bridge' });
             }
             }
             this.mesh(this.bridgeArrowShaft, '#24333b', new THREE.Vector3(0, 0.418, 0), bridge);
@@ -1113,10 +1124,11 @@ export class LivingIsland {
             }
             group.add(bridge);
           } else {
-            this.mesh(this.roadBedGeometry, this.terrainMaterial('mortar'), new THREE.Vector3(0, 0.275, 0), group);
+            const roadBed = this.mesh(this.roadBedGeometry, this.terrainMaterial('mortar'), new THREE.Vector3(0, 0.275, 0), group);
             const paving = this.mesh(this.craftedTerrain?.paving[scenery.variant % 3] ?? this.stoneGeometry,
               this.terrainMaterial('road', true), new THREE.Vector3(0, 0.295, 0), group);
             if (this.craftWorld) paving.name = 'sculpted-paving';
+            traversable.push({ mesh: roadBed, kind: 'road' }, { mesh: paving, kind: 'road' });
           }
           for (const direction of [{ row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 }]) {
             if (!connects(tile, direction.row, direction.col)) continue;
@@ -1126,6 +1138,7 @@ export class LivingIsland {
               new THREE.Vector3(direction.col * 0.425, 0.295, direction.row * 0.425), group);
             if (direction.col) link.rotation.y = Math.PI / 2;
             links.push({ mesh: link, ...direction });
+            traversable.push({ mesh: link, kind: bridge ? 'bridge' : 'road' });
           }
           if (isAnchor(tile)) this.addHouse(group, tile);
         } else if (tile === 'x') {
@@ -1176,7 +1189,7 @@ export class LivingIsland {
           }
         }
         this.boardGroup.add(group);
-        this.tiles.push({ origin, group, water, links, bounds: new THREE.Box3(), batchParts: [], sprout, banks });
+        this.tiles.push({ origin, group, water, links, bounds: new THREE.Box3(), batchParts: [], traversable, sprout, banks });
       }
     }
     this.refreshTerrain();
@@ -1242,7 +1255,76 @@ export class LivingIsland {
       batch.visible = index > 0;
       if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
     }
+    if (this.traversedIndices.size > 0) this.applyTraversedColors();
     this.syncTerrainBatches(this.tiles);
+  }
+
+  private traversedTint(kind: 'road' | 'bridge' | 'cap'): THREE.Color {
+    if (kind === 'bridge') return this.traversedTintColor.setRGB(0.38, 0.48, 0.66);
+    if (kind === 'cap') return this.traversedTintColor.setRGB(0.58, 0.56, 0.72);
+    return this.traversedTintColor.setRGB(0.42, 0.48, 0.60);
+  }
+
+  private applyTraversedColors(): void {
+    const changedBatches = new Set<THREE.InstancedMesh>();
+    this.tiles.forEach((tile, index) => {
+      if (!tile.traversable.length) return;
+      const isTraversed = this.traversedIndices.has(index);
+      const kindByMesh = new Map<THREE.Mesh, 'road' | 'bridge' | 'cap'>(
+        tile.traversable.map((entry) => [entry.mesh, entry.kind]),
+      );
+      const batchedMeshes = new Set<THREE.Mesh>();
+      for (const part of tile.batchParts) {
+        const kind = kindByMesh.get(part.source);
+        if (!kind) continue;
+        batchedMeshes.add(part.source);
+        if (part.targetIndex < 0) continue;
+        if (part.source instanceof THREE.InstancedMesh && part.source.instanceColor && part.sourceIndex !== null) {
+          part.source.getColorAt(part.sourceIndex, this.batchColor);
+        } else {
+          this.batchColor.setRGB(1, 1, 1);
+        }
+        if (isTraversed) this.batchColor.multiply(this.traversedTint(kind));
+        part.batch.setColorAt(part.targetIndex, this.batchColor);
+        changedBatches.add(part.batch);
+      }
+      for (const { mesh, kind } of tile.traversable) {
+        if (batchedMeshes.has(mesh)) continue;
+        if (isTraversed) {
+          let entry = this.unbatchedTraversedMaterials.get(mesh);
+          if (!entry && mesh.material instanceof THREE.MeshStandardMaterial) {
+            const tinted = mesh.material.clone();
+            this.boardMaterials.push(tinted);
+            entry = { base: mesh.material, tinted };
+            this.unbatchedTraversedMaterials.set(mesh, entry);
+          }
+          if (entry) {
+            entry.tinted.color.copy(entry.base.color).multiply(this.traversedTint(kind));
+            mesh.material = entry.tinted;
+          }
+        } else {
+          const entry = this.unbatchedTraversedMaterials.get(mesh);
+          if (entry && mesh.material !== entry.base) mesh.material = entry.base;
+        }
+      }
+    });
+    changedBatches.forEach((batch) => {
+      if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
+    });
+  }
+
+  setTraversed(cells: readonly Cell[]): void {
+    const next = new Set<number>();
+    for (const cell of cells) {
+      if (cell.row >= 0 && cell.col >= 0 && cell.row < this.size && cell.col < this.size) {
+        next.add(cell.row * this.size + cell.col);
+      }
+    }
+    if (next.size === this.traversedIndices.size && [...next].every((idx) => this.traversedIndices.has(idx))) return;
+    this.traversedIndices = next;
+    this.applyTraversedColors();
+    this.canvas.dataset['traversedCount'] = String(this.traversedIndices.size);
+    this.dirty = true;
   }
 
   private syncTerrainBatches(tiles: readonly TileObject[]): void {
@@ -1399,13 +1481,11 @@ export class LivingIsland {
     const rejected = new THREE.Group();
     rejected.name = 'invalid-selection';
     const add = (cell: Cell, color: string, number: string, preview = false, target = this.frames): void => {
-      if (cell.row + shape.rows > this.size || cell.col + shape.cols > this.size || cell.row < 0 || cell.col < 0) return;
-      const left = cell.col - this.size / 2 + 0.015;
-      const back = cell.row - this.size / 2 + 0.015;
-      const width = shape.cols - 0.03;
-      const depth = shape.rows - 0.03;
-      const border = this.highlightMaterial(color, preview ? 0.86 : 1);
+      const outOfBounds = cell.row + shape.rows > this.size || cell.col + shape.cols > this.size || cell.row < 0 || cell.col < 0;
+      if (outOfBounds && target !== rejected) return;
+      const border = this.highlightMaterial(color, preview && target !== rejected ? 0.86 : 1);
       const halo = this.highlightMaterial('#fffdf1', 0.96);
+      const solidBorder = !preview || (target === rejected && invalidPick !== null);
       const bar = (x: number, z: number, length: number, horizontal: boolean, material: THREE.MeshBasicMaterial, thickness: number, order: number): void => {
         const mesh = new THREE.Mesh(this.highlightBar, material);
         mesh.scale.set(horizontal ? length : thickness, 0.025, horizontal ? thickness : length);
@@ -1416,7 +1496,7 @@ export class LivingIsland {
       const edge = (x: number, z: number, length: number, horizontal: boolean): void => {
         const thickness = this.size / 6;
         bar(x, z, length + 0.06, horizontal, halo, 0.105 * thickness, 40);
-        if (!preview) {
+        if (solidBorder) {
           bar(x, z, length + 0.015, horizontal, border, 0.060 * thickness, 42);
           return;
         }
@@ -1427,6 +1507,36 @@ export class LivingIsland {
           bar(x + (horizontal ? offset : 0), z + (horizontal ? 0 : offset), segment * 0.65, horizontal, border, 0.055 * thickness, 42);
         }
       };
+      if (outOfBounds) {
+        const inBounds = patchCells(cell, shape).filter((part) =>
+          part.row >= 0 && part.col >= 0 && part.row < this.size && part.col < this.size);
+        if (!inBounds.length) return;
+        const included = new Set(inBounds.map((part) => `${part.row},${part.col}`));
+        const half = this.size / 2;
+        const center = (this.size - 1) / 2;
+        for (const part of inBounds) {
+          const fill = new THREE.Mesh(this.highlightFill, this.highlightMaterial(color, 0.28, true));
+          fill.scale.set(0.965, 0.965, 1);
+          fill.rotation.x = -Math.PI / 2;
+          fill.position.set(part.col - center, 0.43, part.row - center);
+          fill.renderOrder = 32;
+          target.add(fill);
+          if (!included.has(`${part.row - 1},${part.col}`)) edge(part.col - center, part.row - half + 0.015, 0.97, true);
+          if (!included.has(`${part.row + 1},${part.col}`)) edge(part.col - center, part.row + 1 - half - 0.015, 0.97, true);
+          if (!included.has(`${part.row},${part.col - 1}`)) edge(part.col - half + 0.015, part.row - center, 0.97, false);
+          if (!included.has(`${part.row},${part.col + 1}`)) edge(part.col + 1 - half - 0.015, part.row - center, 0.97, false);
+        }
+        const minRow = Math.min(...inBounds.map((part) => part.row));
+        const minCol = Math.min(...inBounds.map((part) => part.col));
+        const badge = this.frameBadge(number, color);
+        badge.position.set(minCol - half - 0.02, 0.72, minRow - half);
+        target.add(badge);
+        return;
+      }
+      const left = cell.col - this.size / 2 + 0.015;
+      const back = cell.row - this.size / 2 + 0.015;
+      const width = shape.cols - 0.03;
+      const depth = shape.rows - 0.03;
       if (shape.kind === 'ell') {
         const outline = patchOutline(shape);
         outline.forEach((start, index) => {
@@ -1445,8 +1555,9 @@ export class LivingIsland {
       const fills = shape.kind === 'ell' ? patchCells(cell, shape).map((part) => ({
         x: part.col - (this.size - 1) / 2, z: part.row - (this.size - 1) / 2, width: 0.965, depth: 0.965,
       })) : [{ x: left + width / 2, z: back + depth / 2, width: shape.cols - 0.035, depth: shape.rows - 0.035 }];
+      const fillOpacity = target === rejected ? 0.26 : preview ? 0.065 : 0.145;
       for (const part of fills) {
-        const fill = new THREE.Mesh(this.highlightFill, this.highlightMaterial(color, preview ? 0.065 : 0.145, true));
+        const fill = new THREE.Mesh(this.highlightFill, this.highlightMaterial(color, fillOpacity, true));
         fill.scale.set(part.width, part.depth, 1);
         fill.rotation.x = -Math.PI / 2;
         fill.position.set(part.x, 0.43, part.z);
@@ -1483,6 +1594,7 @@ export class LivingIsland {
         if (invalidPick !== null && !this.reduced) this.invalidSelection = { group: rejected, began: this.visualTime };
       }
     }
+    this.canvas.dataset['invalidActive'] = rejected.children.length ? String(invalidPick ?? 'hover') : '';
     if (import.meta.env.DEV) this.canvas.dataset['blockedCells'] = JSON.stringify(blockedCells);
     this.dirty = true;
   }
@@ -1507,6 +1619,7 @@ export class LivingIsland {
       this.refreshBatchSlots();
     }
     this.terrainMaterials.forEach(({ material, role }) => material.color.copy(this.terrainColor(role)));
+    if (this.traversedIndices.size > 0) this.applyTraversedColors();
     this.rockSeams.color.set(this.palette.rockShade);
     this.tiles.forEach(({ water }) => {
       if (!water) return;
@@ -1574,7 +1687,7 @@ export class LivingIsland {
     if (!home) throw new Error(`The traveler cannot rest at missing home ${anchor}.`);
     this.traveler.visible = true;
     if (this.craftWorld) this.traveler.rotation.y = this.travelerTargetYaw = 0;
-    this.moveTraveler({ position: home, facing: { row: 0, col: 0 }, walking: false, arrivals: [], finished: false });
+    this.moveTraveler({ position: home, facing: { row: 0, col: 0 }, walking: false, arrivals: [], finished: false, traversed: [] });
   }
 
   moveTraveler(frame: PlaybackFrame): void {
@@ -2084,8 +2197,8 @@ export class LivingIsland {
     this.time.value = this.reduced ? 0 : this.visualTime / 1000;
     if (this.invalidSelection) {
       const { group, began } = this.invalidSelection;
-      const progress = Math.min(1, (this.visualTime - began) / 320);
-      const pixels = Math.sin(progress * Math.PI * 8) * 3 * (1 - progress);
+      const progress = Math.min(1, (this.visualTime - began) / 420);
+      const pixels = Math.sin(progress * Math.PI * 8) * 4.5 * (1 - progress);
       group.position.setFromMatrixColumn(this.camera.matrixWorld, 0)
         .multiplyScalar(pixels * (this.camera.top - this.camera.bottom) / this.renderHeight);
       if (progress === 1) {
@@ -2209,6 +2322,10 @@ export class LivingIsland {
     this.homeGreetings.clear();
     this.clearFestivities();
     this.tiles = [];
+    this.traversedIndices.clear();
+    this.unbatchedTraversedMaterials.clear();
+    this.canvas.dataset['traversedCount'] = '0';
+    this.canvas.dataset['invalidActive'] = '';
     this.boardGeometries.forEach((geometry) => geometry.dispose());
     this.boardMaterials.forEach((material) => material.dispose());
     this.boardTextures.forEach((texture) => texture.dispose());
