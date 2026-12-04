@@ -13,6 +13,7 @@ migrations_dir = "migrations"
 COMMUNITY_NAME = "One Small Detour"
 ALLOWED_ORIGINS = "https://one-small-detour.pages.dev"
 ALLOW_LOCALHOST_CORS = "false"
+GOOGLE_CLIENT_IDS = "858159879904-5pdgb324612setcqtufo2l2m00kr8flt.apps.googleusercontent.com"
 # Set secrets with:
 #   npx wrangler secret put JWT_SECRET
 # Optional OAuth client IDs (comma-separated Web / iOS / Android client IDs):

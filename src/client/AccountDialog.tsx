@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon, Modal } from './components.tsx';
 import {
   checkUsernameAvailability,
   claimUniqueUsername,
   createRecoveryCode,
+  exchangeProviderIdToken,
   isNativeApp,
+  mountGoogleSignInButton,
   recoverAccountWithCode,
   requestAppleSignIn,
   requestGoogleSignIn,
@@ -46,8 +48,12 @@ export function AccountDialog({
   const [backupCode, setBackupCode] = useState<string | null>(null);
   const [generatingCode, setGeneratingCode] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [googleBtnMounted, setGoogleBtnMounted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const googleSlotRef = useRef<HTMLDivElement>(null);
+  const onUpdatedRef = useRef(onUpdated);
+  onUpdatedRef.current = onUpdated;
 
   const nativeShell = isNativeApp();
   const googleClientReady = Boolean(typeof import.meta.env !== 'undefined' && import.meta.env['VITE_GOOGLE_CLIENT_ID']);
@@ -55,6 +61,39 @@ export function AccountDialog({
   // Google Identity Services blocks embedded WebView popups on Android; keep web GSI visible when configured.
   const showGoogle = !nativeShell && availableProviders.google && googleClientReady;
   const showApple = !nativeShell && availableProviders.apple && appleClientReady;
+
+  useEffect(() => {
+    const slot = googleSlotRef.current;
+    if (!showGoogle || account?.providers.google || !slot) {
+      setGoogleBtnMounted(false);
+      return;
+    }
+    let cancelled = false;
+    void mountGoogleSignInButton(slot, (idToken) => {
+      if (cancelled) return;
+      setError(null);
+      setStatus(null);
+      setAuthBusy('google');
+      void exchangeProviderIdToken('google', idToken).then((result) => {
+        if (cancelled) return;
+        onUpdatedRef.current(result.player, result.linkedExisting);
+        setName(result.player.isCustomName ? result.player.username : '');
+        setStatus(result.linkedExisting
+          ? `Welcome back, ${result.player.username}! Your saved progress is restored.`
+          : 'Linked with Google. Your progress is backed up.');
+      }).catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Google sign-in could not complete.');
+      }).finally(() => {
+        if (!cancelled) setAuthBusy(null);
+      });
+    }).then((mounted) => {
+      if (!cancelled) setGoogleBtnMounted(mounted);
+    }).catch((err: unknown) => {
+      console.warn('Google button could not mount:', err);
+      if (!cancelled) setGoogleBtnMounted(false);
+    });
+    return () => { cancelled = true; };
+  }, [showGoogle, account?.providers.google]);
 
   useEffect(() => {
     if (account?.isCustomName) {
@@ -274,17 +313,24 @@ export function AccountDialog({
 
     {(showGoogle || showApple) && (
       <div className="account-section">
-        <h3>Sync across phones</h3>
-        <p className="account-sync-copy">Link an account to keep your unique name, Daily ranks, and 1,000 Practice stops on any device.</p>
-        <div className="account-oauth-buttons">
-          {showGoogle && (
-            <button type="button" className="secondary-button account-oauth-btn" data-testid="signin-google"
-              disabled={authBusy !== null || account?.providers.google}
-              onClick={() => void handleOAuth('google')}>
-              {account?.providers.google ? <><Icon name="check" size={16}/>Linked with Google</> :
-                authBusy === 'google' ? 'Connecting Google...' : 'Continue with Google'}
+        <h3>Sync across devices</h3>
+        <p className="account-sync-copy">Sign in with Google to back up your unique name, Daily ranks, and 1,000 Practice stops — or restore an existing account.</p>
+        <div className={`account-oauth-buttons ${showGoogle && showApple ? '' : 'is-single'}`}>
+          {showGoogle && (account?.providers.google ? (
+            <button type="button" className="secondary-button account-oauth-btn" data-testid="signin-google" disabled>
+              <Icon name="check" size={16}/>Linked with Google
             </button>
-          )}
+          ) : (
+            <div className="account-google-wrap">
+              <div ref={googleSlotRef} className="account-google-slot" data-testid="google-gsi-slot"/>
+              {!googleBtnMounted && (
+                <button type="button" className="secondary-button account-oauth-btn" data-testid="signin-google"
+                  disabled={authBusy !== null} onClick={() => void handleOAuth('google')}>
+                  {authBusy === 'google' ? 'Connecting Google...' : 'Continue with Google'}
+                </button>
+              )}
+            </div>
+          ))}
           {showApple && (
             <button type="button" className="secondary-button account-oauth-btn" data-testid="signin-apple"
               disabled={authBusy !== null || account?.providers.apple}

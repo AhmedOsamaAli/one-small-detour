@@ -200,7 +200,19 @@ interface GoogleIdentityGlobal {
   google?: {
     accounts?: {
       id?: {
-        initialize(config: { client_id: string; callback: (res: { credential?: string }) => void }): void;
+        initialize(config: {
+          client_id: string;
+          callback: (res: { credential?: string }) => void;
+          ux_mode?: 'popup' | 'redirect';
+        }): void;
+        renderButton(parent: HTMLElement, options: {
+          type?: 'standard' | 'icon';
+          theme?: 'outline' | 'filled_blue' | 'filled_black';
+          size?: 'large' | 'medium' | 'small';
+          text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+          shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+          width?: number;
+        }): void;
         prompt(cb?: (notification: { isNotDisplayed?: () => boolean; isSkippedMoment?: () => boolean }) => void): void;
       };
     };
@@ -233,6 +245,35 @@ function loadScriptOnce(src: string): Promise<void> {
   });
   scriptPromises.set(src, promise);
   return promise;
+}
+
+export async function mountGoogleSignInButton(
+  container: HTMLElement,
+  onCredential: (idToken: string) => void,
+): Promise<boolean> {
+  const clientId = (typeof import.meta.env !== 'undefined' ? (import.meta.env['VITE_GOOGLE_CLIENT_ID'] as string | undefined) : undefined) ?? '';
+  if (!clientId) return false;
+  await loadScriptOnce('https://accounts.google.com/gsi/client');
+  const g = (window as unknown as GoogleIdentityGlobal).google?.accounts?.id;
+  if (!g) return false;
+  g.initialize({
+    client_id: clientId,
+    ux_mode: 'popup',
+    callback: (res) => {
+      if (res.credential) onCredential(res.credential);
+    },
+  });
+  container.replaceChildren();
+  const width = Math.max(200, Math.min(360, Math.floor(container.clientWidth || 260)));
+  g.renderButton(container, {
+    type: 'standard',
+    theme: 'outline',
+    size: 'large',
+    text: 'continue_with',
+    shape: 'pill',
+    width,
+  });
+  return true;
 }
 
 export async function requestGoogleSignIn(): Promise<{ player: CloudAccount; linkedExisting: boolean }> {

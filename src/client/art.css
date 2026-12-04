@@ -1566,6 +1566,21 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+.account-dialog .account-oauth-buttons.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.account-dialog .account-google-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+.account-dialog .account-google-slot {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
 .account-dialog .account-oauth-btn {
   min-width: 0;
   min-height: 44px;
