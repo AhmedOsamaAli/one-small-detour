@@ -14,6 +14,7 @@ function localCloudPreview(): Plugin {
     configureServer(server) {
       const sqlite = new DatabaseSync(':memory:');
       sqlite.exec(readFileSync(new URL('./migrations/0001_init.sql', import.meta.url), 'utf8'));
+      sqlite.exec(readFileSync(new URL('./migrations/0002_recovery_codes.sql', import.meta.url), 'utf8'));
 
       const makeStmt = (query: string, params: unknown[] = []): D1PreparedStatementLike => ({
         bind: (...values) => makeStmt(query, values),

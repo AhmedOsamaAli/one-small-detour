@@ -4,6 +4,9 @@ import { Icon, Modal } from './components.tsx';
 import {
   checkUsernameAvailability,
   claimUniqueUsername,
+  createRecoveryCode,
+  isNativeApp,
+  recoverAccountWithCode,
   requestAppleSignIn,
   requestGoogleSignIn,
 } from './cloudAuth.ts';
@@ -37,13 +40,21 @@ export function AccountDialog({
   const [saving, setSaving] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [authBusy, setAuthBusy] = useState<'google' | 'apple' | null>(null);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [recoveryInput, setRecoveryInput] = useState('');
+  const [recovering, setRecovering] = useState(false);
+  const [backupCode, setBackupCode] = useState<string | null>(null);
+  const [generatingCode, setGeneratingCode] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
+  const nativeShell = isNativeApp();
   const googleClientReady = Boolean(typeof import.meta.env !== 'undefined' && import.meta.env['VITE_GOOGLE_CLIENT_ID']);
   const appleClientReady = Boolean(typeof import.meta.env !== 'undefined' && import.meta.env['VITE_APPLE_CLIENT_ID']);
-  const showGoogle = availableProviders.google && googleClientReady;
-  const showApple = availableProviders.apple && appleClientReady;
+  // Google Identity Services blocks embedded WebView popups on Android; keep web GSI visible when configured.
+  const showGoogle = !nativeShell && availableProviders.google && googleClientReady;
+  const showApple = !nativeShell && availableProviders.apple && appleClientReady;
 
   useEffect(() => {
     if (account?.isCustomName) {
@@ -110,6 +121,54 @@ export function AccountDialog({
     }
   };
 
+  const handleGenerateCode = async (): Promise<void> => {
+    setError(null);
+    setStatus(null);
+    setCopiedCode(false);
+    setGeneratingCode(true);
+    try {
+      const code = await createRecoveryCode();
+      setBackupCode(code);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create a recovery code.');
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
+  const handleCopyCode = async (): Promise<void> => {
+    if (!backupCode) return;
+    try {
+      await navigator.clipboard.writeText(backupCode);
+      setCopiedCode(true);
+    } catch (err) {
+      console.warn('Clipboard copy unavailable:', err);
+      setStatus('Select and copy the code above to keep it safe.');
+    }
+  };
+
+  const submitRecovery = async (event: React.FormEvent): Promise<void> => {
+    event.preventDefault();
+    setError(null);
+    setStatus(null);
+    setRecovering(true);
+    try {
+      const result = await recoverAccountWithCode(recoveryInput);
+      onUpdated(result.player, true);
+      setName(result.player.isCustomName ? result.player.username : '');
+      setRecoveryInput('');
+      setRecoveryOpen(false);
+      setBackupCode(null);
+      setStatus(result.burned
+        ? `Welcome back, ${result.player.username}! Your progress is restored. Create a new backup code below if you'd like one for later.`
+        : `Welcome back, ${result.player.username}! Your saved progress and Daily ranks are restored.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not restore account.');
+    } finally {
+      setRecovering(false);
+    }
+  };
+
   const handleOAuth = async (provider: 'google' | 'apple'): Promise<void> => {
     setError(null);
     setStatus(null);
@@ -167,6 +226,50 @@ export function AccountDialog({
         )}
         <small className="account-hint">3–20 characters (letters, numbers, _ or -). Every player name is globally unique.</small>
       </form>
+    </div>
+
+    {!welcomeMode && account && (
+      <div className="account-section">
+        <h3>Backup &amp; transfer</h3>
+        <p className="account-sync-copy">Save a recovery code to restore your unique name, Daily ranks, and Practice progress if you reinstall or switch phones.</p>
+        {backupCode ? (
+          <div className="account-code-box" data-testid="recovery-code-display">
+            <code>{backupCode}</code>
+            <button type="button" className="secondary-button" onClick={() => void handleCopyCode()}>
+              {copiedCode ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        ) : null}
+        <button type="button" className="secondary-button account-code-btn" data-testid="generate-recovery-code"
+          disabled={generatingCode} onClick={() => void handleGenerateCode()}>
+          {generatingCode ? 'Creating code...' : backupCode ? 'Generate a new code' : 'Create recovery code'}
+        </button>
+      </div>
+    )}
+
+    <div className="account-section">
+      {!recoveryOpen ? (
+        <button type="button" className="text-button data-management-link" data-testid="open-recovery-form"
+          onClick={() => { setError(null); setRecoveryOpen(true); }}>
+          Already have an account? Restore with recovery code
+        </button>
+      ) : (
+        <form className="account-name-form" onSubmit={(e) => void submitRecovery(e)}>
+          <label htmlFor="account-recovery-code">Restore existing account</label>
+          <div className="account-name-row">
+            <input id="account-recovery-code" type="text" value={recoveryInput} maxLength={16} autoCapitalize="characters"
+              autoComplete="off" spellCheck={false} placeholder="XXXX-XXXX-XXXX"
+              onChange={(e) => setRecoveryInput(e.target.value.toUpperCase())}
+              disabled={recovering} data-testid="recovery-code-input"/>
+            <button type="submit" className="primary-button"
+              disabled={recovering || recoveryInput.replace(/[\s-]+/g, '').length < 12}
+              data-testid="submit-recovery-code">
+              {recovering ? 'Restoring...' : 'Restore'}
+            </button>
+          </div>
+          <small className="account-hint">Restores your original name, Daily ranks, and all saved Practice stops.</small>
+        </form>
+      )}
     </div>
 
     {(showGoogle || showApple) && (

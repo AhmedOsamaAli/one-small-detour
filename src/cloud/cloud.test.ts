@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createCloudApp } from './worker.ts';
 import type { D1DatabaseLike, D1PreparedStatementLike, D1ResultLike } from './d1Types.ts';
-import { createOAuthTokenVerifier, signSessionToken, validateUsername, verifySessionToken } from './auth.ts';
+import { createOAuthTokenVerifier, D1PlayerStore, signSessionToken, validateUsername, verifySessionToken } from './auth.ts';
 import type { JwkKey } from './auth.ts';
 import { dailyPuzzleForDate } from '../shared/puzzles.ts';
 import { COUNTDOWN_MS } from '../shared/timing.ts';
@@ -12,6 +12,7 @@ import { COUNTDOWN_MS } from '../shared/timing.ts';
 function createSqliteD1(): D1DatabaseLike {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(readFileSync(new URL('../../migrations/0001_init.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../../migrations/0002_recovery_codes.sql', import.meta.url), 'utf8'));
 
   const makeStatement = (query: string, params: unknown[] = []): D1PreparedStatementLike => ({
     bind(...values: unknown[]) {
@@ -261,11 +262,80 @@ test('cloud worker supports guest sessions, case-insensitive unique names, Googl
     headers: { Authorization: `Bearer ${restored.token}` },
   })).json()) as { player: unknown };
   assert.equal(meAfter.player, null);
-  for (const table of ['players', 'scores', 'first_daily_locks', 'attempts', 'guides', 'practice_progress'] as const) {
+  for (const table of ['players', 'recovery_codes', 'scores', 'first_daily_locks', 'attempts', 'guides', 'practice_progress'] as const) {
     const col = table === 'players' ? 'id' : 'user_id';
     const leftover = await db.prepare(`SELECT 1 AS found FROM ${table} WHERE ${col} = ?`).bind(g1.player.id).first<{ found: number }>();
     assert.equal(leftover, null, `Expected zero leftover rows in ${table} after DELETE /api/me`);
   }
+});
+
+test('recovery codes restore an existing account on a new device, support single-use burn, and purge on delete', async () => {
+  const db = createSqliteD1();
+  const app = createCloudApp({ DB: db, JWT_SECRET: 'cloud-secret-key-0123456789' });
+
+  // 1. Player creates account and claims unique name
+  const g1 = (await (await app.request('/api/auth/guest', { method: 'POST' })).json()) as { token: string; player: { id: string } };
+  const renameRes = await app.request('/api/auth/username', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+    body: JSON.stringify({ name: 'ImpressedTest' }),
+  });
+  assert.equal(renameRes.status, 200);
+
+  // 2. Player generates personal backup recovery code
+  const codeRes = await app.request('/api/auth/recovery-code', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${g1.token}` },
+  });
+  assert.equal(codeRes.status, 200);
+  const { code } = (await codeRes.json()) as { code: string };
+  assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+
+  // 3. Brand-new phone (no bearer token) redeems code with lowercase/spaces -> restores exact account!
+  const recoverRes = await app.request('/api/auth/recover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: code.toLowerCase().replace(/-/g, ' ') }),
+  });
+  assert.equal(recoverRes.status, 200);
+  const recovered = (await recoverRes.json()) as { token: string; player: { id: string; username: string }; burned: boolean };
+  assert.equal(recovered.player.id, g1.player.id);
+  assert.equal(recovered.player.username, 'ImpressedTest');
+  assert.equal(recovered.burned, false);
+
+  // 4. Invalid code cleanly rejected with 400
+  const badRes = await app.request('/api/auth/recover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: 'AAAA-BBBB-CCCC' }),
+  });
+  assert.equal(badRes.status, 400);
+
+  // 5. Single-use restore code works once, then burns
+  const store = new D1PlayerStore(db);
+  const oneTime = await store.issueRecoveryCode(g1.player.id, true);
+  // Previous code was replaced
+  const oldCodeRes = await app.request('/api/auth/recover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  });
+  assert.equal(oldCodeRes.status, 400);
+
+  const firstUse = await app.request('/api/auth/recover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: oneTime }),
+  });
+  assert.equal(firstUse.status, 200);
+  assert.equal(((await firstUse.json()) as { burned: boolean }).burned, true);
+
+  const secondUse = await app.request('/api/auth/recover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: oneTime }),
+  });
+  assert.equal(secondUse.status, 400);
 });
 
 test('cloud worker enforces security headers, clean 400/413 body checks, and auth rate limiting', async () => {

@@ -1574,6 +1574,30 @@
   text-align: center;
   white-space: normal;
 }
+.account-dialog .account-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 11px;
+  background: var(--surface-raised);
+}
+.account-dialog .account-code-box code {
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: var(--ink);
+  user-select: all;
+}
+.account-dialog .account-code-btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
 .account-dialog .account-feedback.is-ok {
   margin: 0 0 10px;
   padding: 8px 10px;

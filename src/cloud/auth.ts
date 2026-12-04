@@ -29,6 +29,8 @@ interface PlayerRow {
 
 const USERNAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const RECOVERY_CLEAN_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/;
 const RESERVED_NAMES = new Set(['admin', 'moderator', 'mod', 'system', 'support', 'official', 'detour', 'guest']);
 const SESSION_TTL_MS = 90 * 86_400_000;
 const CLOCK_SKEW_MS = 60_000;
@@ -306,6 +308,30 @@ function generateGuestUsername(): string {
   return `Traveler_${tag}`;
 }
 
+export function generateRecoveryCode(): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  let raw = '';
+  for (const byte of bytes) {
+    // 256 is an exact multiple of 32 (RECOVERY_ALPHABET.length), so zero modulo bias.
+    raw += RECOVERY_ALPHABET[byte & 31] ?? 'A';
+  }
+  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+}
+
+export function normalizeRecoveryCode(input: string): string {
+  const cleaned = input.replace(/[\s-]+/g, '').toUpperCase();
+  if (!RECOVERY_CLEAN_PATTERN.test(cleaned)) {
+    throw new RuleError('Enter a valid 12-character recovery code (e.g. ABCD-EFGH-2345).', 'recovery_invalid');
+  }
+  return cleaned;
+}
+
+export async function hashRecoveryCode(normalizedCode: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalizedCode)));
+  return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export class D1PlayerStore {
   private readonly db: D1DatabaseLike;
   constructor(db: D1DatabaseLike) { this.db = db; }
@@ -434,7 +460,52 @@ export class D1PlayerStore {
     return { player: updated, linkedExisting: false };
   }
 
+  async issueRecoveryCode(userId: string, singleUse = false): Promise<string> {
+    const existing = await this.getById(userId);
+    if (!existing) throw new RuleError('Account not found.', 'auth_not_found');
+    const now = new Date().toISOString();
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const code = generateRecoveryCode();
+      const codeHash = await hashRecoveryCode(normalizeRecoveryCode(code));
+      try {
+        await this.db
+          .prepare('INSERT OR REPLACE INTO recovery_codes (user_id, code_hash, single_use, created_at) VALUES (?, ?, ?, ?)')
+          .bind(userId, codeHash, singleUse ? 1 : 0, now)
+          .run();
+        return code;
+      } catch (error) {
+        if (!isUniqueConstraintError(error)) throw error;
+      }
+    }
+    throw new Error('Could not generate a unique recovery code.');
+  }
+
+  async redeemRecoveryCode(rawCode: string): Promise<{ player: CloudPlayer; burned: boolean }> {
+    const normalized = normalizeRecoveryCode(rawCode);
+    const codeHash = await hashRecoveryCode(normalized);
+    const row = await this.db
+      .prepare('SELECT user_id, single_use FROM recovery_codes WHERE code_hash = ?')
+      .bind(codeHash)
+      .first<{ user_id: string; single_use: number }>();
+    if (!row) {
+      throw new RuleError('That recovery code is invalid or has already been used.', 'recovery_invalid');
+    }
+    const player = await this.getById(row.user_id);
+    if (!player) {
+      await this.db.prepare('DELETE FROM recovery_codes WHERE code_hash = ?').bind(codeHash).run();
+      throw new RuleError('That account no longer exists.', 'recovery_invalid');
+    }
+    const burned = row.single_use === 1;
+    if (burned) {
+      await this.db.prepare('DELETE FROM recovery_codes WHERE code_hash = ?').bind(codeHash).run();
+    }
+    return { player, burned };
+  }
+
   async erase(userId: string): Promise<void> {
-    await this.db.prepare('DELETE FROM players WHERE id = ?').bind(userId).run();
+    await this.db.batch([
+      this.db.prepare('DELETE FROM recovery_codes WHERE user_id = ?').bind(userId),
+      this.db.prepare('DELETE FROM players WHERE id = ?').bind(userId),
+    ]);
   }
 }

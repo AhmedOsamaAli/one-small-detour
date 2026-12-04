@@ -163,6 +163,27 @@ export async function claimUniqueUsername(name: string): Promise<CloudAccount> {
   return res.player;
 }
 
+export async function createRecoveryCode(): Promise<string> {
+  const res = await authFetch(
+    '/api/auth/recovery-code',
+    (value): value is { code: string } => isRecord(value) && typeof value['code'] === 'string' && value['code'].length >= 12,
+    { method: 'POST' },
+  );
+  return res.code;
+}
+
+export async function recoverAccountWithCode(code: string): Promise<{ player: CloudAccount; burned: boolean }> {
+  const res = await authFetch(
+    '/api/auth/recover',
+    (value): value is { token: string; player: CloudAccount; burned: boolean } =>
+      isRecord(value) && typeof value['token'] === 'string' && value['token'].length > 0 &&
+      isCloudAccount(value['player']) && typeof value['burned'] === 'boolean',
+    { method: 'POST', body: JSON.stringify({ code }) },
+  );
+  setCloudToken(res.token);
+  return { player: res.player, burned: res.burned };
+}
+
 export async function exchangeProviderIdToken(provider: 'google' | 'apple', idToken: string): Promise<{ player: CloudAccount; linkedExisting: boolean }> {
   const res = await authFetch(
     `/api/auth/${provider}`,

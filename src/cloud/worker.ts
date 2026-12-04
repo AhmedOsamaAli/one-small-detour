@@ -224,6 +224,23 @@ export function createCloudApp(env: CloudEnv, options: CloudAppOptions = {}): Ho
     return c.json({ player: updated });
   });
 
+  app.post('/api/auth/recovery-code', async (c) => {
+    const current = await resolvePlayer(c.req.raw);
+    if (!current) return c.json({ error: 'Sign in first to create a recovery code.', code: 'auth_required' }, 401);
+    const code = await players.issueRecoveryCode(current.id, false);
+    return c.json({ code });
+  });
+
+  app.post('/api/auth/recover', async (c) => {
+    const body = await readJsonBody(c.req.raw, MAX_AUTH_BODY_BYTES);
+    if (!isRecord(body) || typeof body['code'] !== 'string' || !body['code'].trim()) {
+      return c.json({ error: 'Enter your 12-character recovery code.', code: 'recovery_invalid' }, 400);
+    }
+    const { player, burned } = await players.redeemRecoveryCode(body['code']);
+    const token = await signSessionToken(player.id, env.JWT_SECRET, clockMs());
+    return c.json({ token, player, burned });
+  });
+
   const handleOAuth = (provider: AuthProvider) => async (c: { req: { raw: Request }; json: (data: unknown, status?: number) => Response }) => {
     const body = await readJsonBody(c.req.raw, MAX_AUTH_BODY_BYTES);
     if (!isRecord(body) || typeof body['idToken'] !== 'string' || !body['idToken'].trim()) {
